@@ -6,7 +6,15 @@ Number Studio is a mental maths trainer. Start with the placement check, practis
 
 The live app is hosted on ChatGPT Sites. This repository contains the application source.
 
+[Download the complete source ZIP](https://github.com/nabiil883/MindNumbers/blob/main/Number-Studio-Source.zip). It includes the original Linux executable permissions.
+
 ## Development
+
+For a Git clone using the managed Linux build, run this once from the repository root to restore the executable permissions on the four shell scripts.
+
+```sh
+chmod +x scripts/build-verified.sh scripts/install-ci.sh scripts/install-pnpm.sh scripts/sites-env.sh
+```
 A clean full-stack starter running on [vinext](https://github.com/cloudflare/vinext), with optional Cloudflare D1 and Drizzle support.
 
 ## Prerequisites
