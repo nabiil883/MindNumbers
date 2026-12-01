@@ -1,0 +1,597 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import {
+  Trophy,
+  Users,
+  RefreshCw,
+  Gamepad2,
+  KeyRound,
+  Check,
+  Medal,
+} from "lucide-react";
+import { scopedFetch } from "../lib/local-practice";
+import { answer, parseAnswer, prompt, right } from "../lib/maths";
+import type { Viewer } from "../lib/identity";
+import {
+  matchSize,
+  outcome,
+  type ArenaState,
+  type MatchView,
+} from "../lib/arena-model";
+import { stageLabel } from "../lib/progression";
+import { Copy, LevelSelect } from "./Widgets";
+async function api<T>(path: string, body?: object): Promise<T> {
+  const r = await scopedFetch(
+    "/api/arena" + path,
+    body
+      ? {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }
+      : { cache: "no-store" },
+  );
+  if (!r.ok) {
+    const result = (await r.json()) as { error?: string };
+    throw Error(result.error ?? "Could not load the arena.");
+  }
+  return (await r.json()) as T;
+}
+export function Arena({
+  user,
+  level,
+  onFinish,
+}: {
+  user: Viewer | null;
+  level: number;
+  onFinish: () => void;
+}) {
+  const [data, setData] = useState<ArenaState | null>(null),
+    [match, setMatch] = useState<MatchView | null>(null),
+    [levelChoice, setLevel] = useState(level),
+    [name, setName] = useState(
+      user?.name === "Learner" ? "" : (user?.name ?? ""),
+    ),
+    [code, setCode] = useState(""),
+    [typed, setTyped] = useState(""),
+    [notice, setNotice] = useState(""),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false),
+    [edit, setEdit] = useState(false);
+  const load = useCallback(async () => setData(await api<ArenaState>("")), []);
+  useEffect(() => {
+    if (!user) return;
+    let live = true;
+    async function refresh() {
+      try {
+        const s = await api<ArenaState>("");
+        if (live) setData(s);
+      } catch (e) {
+        if (live)
+          setError(e instanceof Error ? e.message : "Could not load arena.");
+      }
+    }
+    void refresh();
+    window.addEventListener("focus", refresh);
+    const id = setInterval(refresh, 20000);
+    return () => {
+      live = false;
+      clearInterval(id);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [user]);
+  const waiting =
+    match?.mine === matchSize && match.theirScore === null ? match.id : null;
+  useEffect(() => {
+    if (!waiting) return;
+    let live = true;
+    const id = setInterval(async () => {
+      try {
+        const latest = await api<MatchView>("?match=" + waiting);
+        if (live) setMatch(latest);
+      } catch {}
+    }, 12000);
+    return () => {
+      live = false;
+      clearInterval(id);
+    };
+  }, [waiting]);
+  async function task(fn: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await fn();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function mutate(body: object, msg: string) {
+    await api("", body);
+    await load();
+    setNotice(msg);
+  }
+  async function play(id: string) {
+    const m = await api<MatchView>("?match=" + id);
+    setTyped("");
+    setMatch(m);
+  }
+  async function submit(given: number | null) {
+    if (!match) return;
+    const m = await api<MatchView>("", {
+      action: "answer",
+      id: match.id,
+      index: match.mine,
+      given,
+    });
+    setMatch(m);
+    setTyped("");
+    if (m.mine === matchSize) {
+      onFinish();
+      await load();
+    }
+  }
+  const alerts = (
+    <>
+      {error && (
+        <p role="alert" className="arena-error">
+          {error}{" "}
+          <button
+            className="text-btn"
+            disabled={busy}
+            onClick={() =>
+              task(async () => {
+                await load();
+                if (match) await play(match.id);
+              })
+            }
+          >
+            Refresh
+          </button>
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="arena-note">
+          {notice}
+        </p>
+      )}
+    </>
+  );
+  const profile = data?.profile;
+  const settled = data?.matches.filter((m) => m.theirScore !== null) ?? [];
+  const wins = settled.filter((m) => m.myScore > m.theirScore!).length;
+  const draws = settled.filter((m) => m.myScore === m.theirScore).length;
+  const nameForm = (
+    <form
+      className="arena-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void task(async () => {
+          await mutate(
+            { action: "profile", name: name.trim() },
+            "Player name saved.",
+          );
+          setEdit(false);
+        });
+      }}
+    >
+      <label>
+        Player name
+        <input
+          value={name}
+          maxLength={32}
+          required
+          placeholder="Choose a nickname"
+          onChange={(e) => setName(e.target.value)}
+        />
+      </label>
+      <button className="btn blue" disabled={busy || !name.trim()}>
+        {profile ? "Save name" : "Create player profile"}
+      </button>
+    </form>
+  );
+  if (match)
+    return (
+      <div className="narrow arena-play">
+        <button
+          className="back"
+          onClick={() => {
+            setMatch(null);
+            setError("");
+            setNotice("");
+          }}
+        >
+          Back to arena
+        </button>
+        <div className="date-line">
+          <Gamepad2 size={16} />
+          {stageLabel(match.level)}
+        </div>
+        <h1>You vs {match.name}</h1>
+        {alerts}
+        <div className="panel match-board">
+          <div className="match-counter">
+            <span>
+              {match.current
+                ? "Question " + (match.mine + 1) + " of " + matchSize
+                : outcome(match)}
+            </span>
+            <b>
+              {match.myScore} / {matchSize}
+            </b>
+          </div>
+          <progress
+            value={match.mine}
+            max={matchSize}
+            aria-label="Match progress"
+          />
+          {match.current ? (
+            <>
+              <h2 className="match-equation">{prompt(match.current)}</h2>
+              {match.current.op === "root" && (
+                <p>Round to the nearest whole number.</p>
+              )}
+              <form
+                className="arena-answer"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const n = parseAnswer(typed);
+                  if (n === null) {
+                    setError("Enter a number or choose Skip.");
+                    return;
+                  }
+                  void task(() => submit(n));
+                }}
+              >
+                <label>
+                  Your answer
+                  <input
+                    autoComplete="off"
+                    inputMode="decimal"
+                    value={typed}
+                    onChange={(e) => setTyped(e.target.value)}
+                  />
+                </label>
+                <button className="btn blue" disabled={busy}>
+                  Submit answer
+                </button>
+                <button
+                  type="button"
+                  className="text-btn"
+                  disabled={busy}
+                  onClick={() => task(() => submit(null))}
+                >
+                  Skip
+                </button>
+              </form>
+            </>
+          ) : (
+            <>
+              <Medal size={36} />
+              <h2>
+                {match.theirScore === null
+                  ? "Your score is in"
+                  : outcome(match)}
+              </h2>
+              <p>
+                {match.theirScore === null
+                  ? match.name +
+                    " has answered " +
+                    match.theirs +
+                    " of eight. You can leave and come back for the result."
+                  : "You scored " +
+                    match.myScore +
+                    "/8. " +
+                    match.name +
+                    " scored " +
+                    match.theirScore +
+                    "/8."}
+              </p>
+              <button
+                className="btn light"
+                disabled={busy}
+                onClick={() => task(() => play(match.id))}
+              >
+                Refresh result
+              </button>
+            </>
+          )}
+        </div>
+        {match.review && (
+          <section className="panel content">
+            <h2>Your answer review</h2>
+            <ul className="match-review">
+              {match.review.map((e, i) => (
+                <li key={i}>
+                  <b>{prompt(e.q)}</b>
+                  <span>
+                    {right(e)
+                      ? "Correct"
+                      : e.given === null
+                        ? "Skipped"
+                        : "You entered " + e.given}{" "}
+                    · Answer {answer(e.q)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+    );
+  return (
+    <>
+      <section className="arena-hero">
+        <div>
+          <span className="welcome-chip">
+            <Gamepad2 size={18} /> Friend challenges
+          </span>
+          <h1>Friends arena</h1>
+          <p>
+            Eight questions. The same numbers for both players. Play when it
+            suits you and compare scores when you both finish.
+          </p>
+        </div>
+        <div className="arena-emblem" aria-hidden="true">
+          <Trophy size={55} strokeWidth={1.4} />
+        </div>
+      </section>
+      {alerts}
+      {!user ? (
+        <section className="panel content arena-join">
+          <KeyRound />
+          <h2>Play with your own account</h2>
+          <p>
+            Sign in, choose a player name and exchange private friend codes.
+            Each of you keeps your own learning history.
+          </p>
+          <a className="btn blue" href="/login?next=arena">
+            Sign in to compete
+          </a>
+        </section>
+      ) : !data ? (
+        <p role="status">Loading your arena…</p>
+      ) : !profile ? (
+        <section className="panel content arena-join">
+          <Users />
+          <h2>Choose your player name</h2>
+          <p>Your friends will see this name beside your match scores.</p>
+          {nameForm}
+        </section>
+      ) : (
+        <>
+          <div className="arena-grid">
+            <section className="panel content">
+              <div className="journey-title">
+                <h2>{profile.name}</h2>
+                <button
+                  className="text-btn"
+                  onClick={() => {
+                    setName(profile.name);
+                    setEdit(!edit);
+                  }}
+                >
+                  {edit ? "Close editor" : "Edit name"}
+                </button>
+              </div>
+              {edit && nameForm}
+              <p>
+                Share your friend code with someone who has access to this
+                studio.
+              </p>
+              <div className="friend-code">
+                <code>{profile.code}</code>
+                <Copy value={profile.code} label="Copy code" />
+              </div>
+            </section>
+            <section className="panel content">
+              <h2>Add a friend</h2>
+              <form
+                className="arena-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void task(async () => {
+                    await mutate(
+                      { action: "request", code },
+                      "Request checked. See the status in Your friends.",
+                    );
+                    setCode("");
+                  });
+                }}
+              >
+                <label>
+                  Friend code
+                  <input
+                    required
+                    autoComplete="off"
+                    maxLength={14}
+                    value={code}
+                    placeholder="12-character code"
+                    onChange={(e) =>
+                      setCode(e.target.value.replace(/\s|-/g, "").toUpperCase())
+                    }
+                  />
+                </label>
+                <button
+                  className="btn blue"
+                  disabled={busy || code.length !== 12}
+                >
+                  Send request
+                </button>
+              </form>
+            </section>
+          </div>
+          <section className="panel content arena-list">
+            <div className="journey-title">
+              <h2>Your friends</h2>
+              <button
+                className="btn light"
+                disabled={busy}
+                onClick={() => task(load)}
+              >
+                <RefreshCw size={15} />
+                Refresh
+              </button>
+            </div>
+            {!data.friends.length ? (
+              <p>
+                Exchange codes, then accept the request here to unlock your
+                first match.
+              </p>
+            ) : (
+              <>
+                <label className="arena-difficulty">
+                  Challenge difficulty{" "}
+                  <LevelSelect level={levelChoice} onChange={setLevel} />
+                </label>
+                {data.friends.map((f) => (
+                  <div className="friend-row" key={f.code}>
+                    <div>
+                      <b>{f.name}</b>
+                      <small>
+                        {f.status === "received"
+                          ? "Wants to be friends"
+                          : f.status === "sent"
+                            ? "Request sent"
+                            : "Friend"}
+                      </small>
+                    </div>
+                    <div className="actions">
+                      {f.status === "friend" ? (
+                        <button
+                          className="btn blue"
+                          disabled={busy}
+                          onClick={() =>
+                            task(async () => {
+                              const open = data.matches.find(
+                                (m) =>
+                                  m.theirScore === null &&
+                                  m.peerCode === f.code,
+                              );
+                              if (open) {
+                                await play(open.id);
+                                return;
+                              }
+                              const r = await api<{ id: string }>("", {
+                                action: "create",
+                                code: f.code,
+                                id: crypto.randomUUID(),
+                                level: levelChoice,
+                              });
+                              await load();
+                              await play(r.id);
+                            })
+                          }
+                        >
+                          <Gamepad2 size={16} />
+                          {data.matches.some(
+                            (m) =>
+                              m.theirScore === null && m.peerCode === f.code,
+                          )
+                            ? "Open match"
+                            : "Challenge"}
+                        </button>
+                      ) : (
+                        <>
+                          {f.status === "received" && (
+                            <button
+                              disabled={busy}
+                              className="btn blue"
+                              onClick={() =>
+                                task(() =>
+                                  mutate(
+                                    {
+                                      action: "friend",
+                                      code: f.code,
+                                      choice: "accept",
+                                    },
+                                    "Friend added.",
+                                  ),
+                                )
+                              }
+                            >
+                              <Check size={16} />
+                              Accept
+                            </button>
+                          )}
+                          <button
+                            className="text-btn"
+                            disabled={busy}
+                            onClick={() =>
+                              task(() =>
+                                mutate(
+                                  {
+                                    action: "friend",
+                                    code: f.code,
+                                    choice: "dismiss",
+                                  },
+                                  "Request closed.",
+                                ),
+                              )
+                            }
+                          >
+                            {f.status === "received"
+                              ? "Decline"
+                              : "Cancel request"}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </>
+            )}
+          </section>
+          <section className="panel content arena-list">
+            <div className="journey-title">
+              <h2>Scoreboard</h2>
+              <span className="small">
+                {data.matches.filter((m) => m.theirScore !== null).length}{" "}
+                matches finished
+              </span>
+            </div>
+            {settled.length > 0 && (
+              <p className="arena-note">
+                {wins} won · {draws} drawn · {settled.length - wins - draws}{" "}
+                lost
+              </p>
+            )}
+            {data.matches.length === 0 ? (
+              <p>Your head-to-head matches will appear here.</p>
+            ) : (
+              data.matches.map((m) => (
+                <div key={m.id} className="friend-row">
+                  <div>
+                    <b>You vs {m.name}</b>
+                    <small>
+                      {stageLabel(m.level)} ·{" "}
+                      {m.theirScore !== null
+                        ? outcome(m) + " · " + m.myScore + "–" + m.theirScore
+                        : m.mine === 8
+                          ? "Waiting for friend"
+                          : m.mine + "/8 answered"}
+                    </small>
+                  </div>
+                  <button
+                    className="btn light"
+                    disabled={busy}
+                    onClick={() => task(() => play(m.id))}
+                  >
+                    {m.mine === 8
+                      ? "View result"
+                      : m.mine
+                        ? "Resume match"
+                        : "Play match"}
+                  </button>
+                </div>
+              ))
+            )}
+          </section>
+        </>
+      )}
+    </>
+  );
+}
