@@ -205,8 +205,8 @@ export function DeepLesson({
             <MessagesSquare size={26} />
             <h2>Study it with ChatGPT</h2>
             <p>
-              Your tutor gets this lesson, your explanation and its reading and
-              viewing links. Work through one question at a time.
+              Bring this lesson, your explanation and its resources into Study mode.
+              Your tutor will guide you through one question at a time.
             </p>
             <CoachLink label="Start deep tutorial" text={coach} />
             <details className="copy-fallback">

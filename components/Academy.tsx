@@ -479,7 +479,6 @@ export function LessonPage({
                       weekday: "short",
                       day: "numeric",
                       month: "short",
-                      timeZone: "Europe/London",
                     }).format(state.due)}
                     .
                   </p>
@@ -515,7 +514,7 @@ export function Resources({ open }: { open: (l: Lesson) => void }) {
       </div>
       <p className="page-intro">
         Six books behind the course. Each entry links to further reading and to
-        an original Number Studio lesson.
+        an original NumberSense lesson.
       </p>
       <div className="book-grid">
         {(Object.entries(books) as [BookId, (typeof books)[BookId]][]).map(
@@ -615,6 +614,7 @@ export function Reminders({ origin }: { origin: string }) {
     setPrefs(next);
     setLocal("reminder-draft", next);
   }
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const recurrence =
     prefs.days.length === 7
       ? "every day"
@@ -622,19 +622,19 @@ export function Reminders({ origin }: { origin: string }) {
   const valid =
     !!prefs.days.length && /^([01]\d|2[0-3]):[0-5]\d$/.test(prefs.time);
   const text =
-    "Set up a recurring ChatGPT task called ‘Number Studio practice’ for " +
+    "Set up a recurring ChatGPT task called ‘NumberSense practice’ for " +
     recurrence +
     " at " +
     prefs.time +
-    " Europe/London time. Check for an existing task with this name and update it if it already exists. When it runs, remind me to spend five minutes practising. Include this clickable return link: " +
+    " " + timeZone + " time. Check for an existing task with this name and update it if it already exists. When it runs, remind me to spend five minutes practising. Include this clickable return link: " +
     origin +
-    "/#practice. If Number Studio is connected, read my latest coaching brief and suggest one drill based on my actual answers. Otherwise invite me to open my recommended drill. Confirm the schedule.";
+    "/#practice. If NumberSense is connected, read my latest coaching brief and suggest one drill based on my actual answers. Otherwise invite me to open my recommended drill. Confirm the schedule.";
   const [hours, minutes] = prefs.time.split(":");
   return (
     <section className="panel content reminder-panel" id="reminder">
       <h2>Choose when to come back</h2>
       <p>
-        Pick days that fit your shifts. Open the request in ChatGPT and send it.
+        Choose your practice days. Copy the request and send it in ChatGPT.
         Your reminder is active once ChatGPT confirms the schedule.
       </p>
       <fieldset>
@@ -661,7 +661,7 @@ export function Reminders({ origin }: { origin: string }) {
         </div>
       </fieldset>
       <fieldset className="reminder-clock">
-        <legend>Time in London</legend>
+        <legend>Time in {timeZone}</legend>
         <label>
           Hour
           <select
@@ -695,7 +695,7 @@ export function Reminders({ origin }: { origin: string }) {
       </fieldset>
       {valid ? (
         <div className="actions">
-          <CoachLink label="Set reminder in ChatGPT" text={text} />
+          <CoachLink reminder label="Set reminder in ChatGPT" text={text} />
           <Copy label="Copy reminder request" value={text} />
         </div>
       ) : (

@@ -111,7 +111,6 @@ export function StageProgress({
                     year: "numeric",
                     hour: "2-digit",
                     minute: "2-digit",
-                    timeZone: "Europe/London",
                   }).format(c.at)}
                 </span>
               </li>

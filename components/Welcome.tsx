@@ -12,7 +12,7 @@ export function Welcome({
     <main className="welcome-screen">
       <div className="welcome-brand">
         <img src="/favicon.svg" width="38" height="38" alt="" />
-        Number Studio
+        NumberSense
       </div>
       <div className="welcome-layout">
         <section className="welcome-story">

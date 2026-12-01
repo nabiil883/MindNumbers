@@ -51,34 +51,12 @@ export const longDate = (when: number) =>
     weekday: "long",
     day: "numeric",
     month: "long",
-    timeZone: "Europe/London",
   }).format(when);
 export const timeLabel = (ms: number) => {
   const sec = Math.round(ms / 1000);
   return Math.floor(sec / 60) + "m " + String(sec % 60).padStart(2, "0") + "s";
 };
-export function CoachLink({
-  text,
-  label = "Open ChatGPT coach",
-  onOpen,
-}: {
-  text: string;
-  label?: string;
-  onOpen?: () => void;
-}) {
-  return (
-    <a
-      className="btn dark"
-      onClick={onOpen}
-      href={"https://chatgpt.com/?q=" + encodeURIComponent(text)}
-      target="_blank"
-      rel="noreferrer"
-    >
-      <Sparkles size={16} />
-      {label}
-    </a>
-  );
-}
+export { CoachLink } from "./StudyHandoff";
 export function Copy({ value, label }: { value: string; label: string }) {
   const [state, setState] = useState("idle");
   return (
