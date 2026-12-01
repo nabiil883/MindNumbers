@@ -7,6 +7,6 @@ await cp("public",out,{recursive:true});
 await cp("standalone/index.html",out + "/index.html");
 await cp("app/globals.css",out + "/studio.css");
 await build({entryPoints:["standalone/main.tsx"],bundle:true,minify:true,outfile:out+"/studio.js",platform:"browser",format:"esm",jsx:"automatic",define:{
-  "process.env.NODE_ENV":'"production"', "__HAS_STUDIO__":JSON.stringify(!!process.env.NUMBERSENSE_API_ORIGIN)
+  "process.env.NODE_ENV":'"production"'
 }});
 await writeFile(out+"/_redirects","/login /index.html 200\n/guest /index.html 200\n");
