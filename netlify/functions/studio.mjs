@@ -1,32 +1,25 @@
-const routes = new Set(["/api/account", "/api/arena", "/api/practice", "/api/stages", "/api/learning"]);
-export default async function handler(request) {
-  const url = new URL(request.url);
-  const origin = process.env.NUMBERSENSE_API_ORIGIN;
-  if (!origin) {
-    if (url.pathname === "/api/account" && !request.headers.has("authorization"))
-      return Response.json({scope:"guest"}, {headers:{"Cache-Control":"private, no-store"}});
-    return Response.json({error:"Account service unavailable"}, {status:503});
-  }
-  const base = new URL(origin);
-  if (base.protocol !== "https:") return new Response(null, {status:503});
-  if (url.pathname === "/account/chatgpt") {
-    const target = new URL("/login", base);
-    if (url.searchParams.get("next") === "arena") target.searchParams.set("next","arena");
-    return Response.redirect(target, 302);
-  }
-  if (!routes.has(url.pathname)) return new Response(null,{status:404});
-  if (!["GET","POST"].includes(request.method)) return new Response(null,{status:405});
-  const headers = new Headers();
-  for (const key of ["authorization", "content-type", "x-number-studio-account"]) {
-    const value = request.headers.get(key);
-    if (value) headers.set(key,value);
-  }
-  const result = await fetch(new URL(url.pathname + url.search, base), {
-    method: request.method, headers, body: request.method === "POST" ? await request.text() : undefined,
-    redirect:"error",
-  });
-  return new Response(result.body, {status: result.status, headers: {
-    "Content-Type":"application/json", "Cache-Control":"private, no-store",
-  }});
+import { createHash } from "node:crypto";
+import postgres from "postgres";
+import { getConnectionString } from "@netlify/database";
+import { accountApi, result } from "../../standalone/account-api.mjs";
+
+let database;
+export default async function handler(request, context) {
+  const path = new URL(request.url).pathname;
+  if (!["GET","POST"].includes(request.method)) return result({error:"Method unavailable."},405);
+  const bearer = request.headers.get("authorization");
+  if (!bearer && path === "/api/account") return result({scope:"guest"});
+  if (!bearer || !/^Bearer [a-zA-Z0-9_.-]{12,8192}$/.test(bearer)) return result({error:"Sign in to continue."},401);
+  // Netlify supplies this project's URL in the server-side invocation context.
+  const identityUrl = new URL("/.netlify/identity/user", context.site.url);
+  const verification = await fetch(identityUrl,{headers:{Authorization:bearer},redirect:"error"});
+  if (!verification.ok) return result({error:"Please sign in again."},401);
+  const identity = await verification.json();
+  if (typeof identity.id !== "string" || !/^[a-f0-9-]{36}$/i.test(identity.id)) return result({error:"Account unavailable."},401);
+  const scope=createHash("sha256").update("NumberSense/"+context.site.id+"/"+identity.id).digest("hex");
+  if (path === "/api/account") return result({scope});
+  if (request.headers.get("x-number-studio-account") !== scope) return result({error:"Reload to use the current account."},401);
+  database ??= postgres(getConnectionString(), {max:2, idle_timeout:15, prepare:false});
+  return accountApi(request, database, scope);
 }
-export const config = {path:["/api/*","/account/chatgpt"]};
+export const config = { path: "/api/*" };

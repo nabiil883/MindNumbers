@@ -9,3 +9,7 @@
   [headers.values]
     Referrer-Policy = "strict-origin-when-cross-origin"
     X-Content-Type-Options = "nosniff"
+
+[functions]
+  node_bundler = "esbuild"
+  external_node_modules = ["@netlify/database", "postgres"]
