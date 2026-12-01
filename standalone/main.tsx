@@ -29,12 +29,10 @@ function Account({ widget, viewer, error }: { widget?: Widget; viewer?: Viewer |
       : <>{widget && <><p>Use your email and password or choose Google in the sign-in window.</p>
         <button className="btn blue" onClick={() => widget.open("login")}>Sign in</button>
         <button className="btn light" onClick={() => widget.open("signup")}>Create an account</button></>}
-        {__HAS_STUDIO__ && <a className="text-btn" href={"/account/chatgpt" + (home.includes("arena") ? "?next=arena" : "")}>Open my ChatGPT-linked studio</a>}
         <a className="btn light" href={home}>Practise as a guest</a></>}
     {message && <p role="status">{message}</p>}
   </section></div></main>;
 }
-declare const __HAS_STUDIO__: boolean;
 function guest() { root.render(<Studio user={null} />); }
 function initialise() {
   if (!loginPage && !callback && !localStorage.getItem("numbersense.auth")) { guest(); return; }
