@@ -103,9 +103,9 @@ import {
 } from "../lib/progression";
 import { StageProgress } from "../components/StageProgress";
 import { SprintComparison } from "../components/Sprints";
-const studioOrigin = "https://kaafi-number-studio.akyar883.chatgpt.site";
 import { Arena } from "../components/Arena";
 import { Journey } from "../components/Journey";
+import { accountFetch } from "../lib/request-account";
 import type { Viewer } from "../lib/identity";
 type View =
   | "arena"
@@ -165,7 +165,7 @@ export default function Studio({ user }: { user: Viewer | null }) {
   useEffect(() => {
     async function recheck() {
       try {
-        const r = await fetch("/api/account", { cache: "no-store" });
+        const r = await accountFetch("/api/account", { cache: "no-store" });
         if (r.ok && ((await r.json()) as { scope: string }).scope !== scope)
           window.location.reload();
       } catch {
@@ -188,6 +188,7 @@ export default function Studio({ user }: { user: Viewer | null }) {
   );
 }
 function Home({ user }: { user: Viewer | null }) {
+  const studioOrigin = typeof window === "undefined" ? "" : window.location.origin;
   const [ready, setReady] = useState(false),
     [now, setNow] = useState(0),
     [view, setView] = useState<View>("practice");
@@ -795,7 +796,7 @@ function Home({ user }: { user: Viewer | null }) {
         <div className="header-inner">
           <button className="brand" onClick={() => navigate("practice")}>
             <img alt="" src="/favicon.svg" width="36" height="36" />
-            Number Studio
+            NumberSense
           </button>
           <nav aria-label="Main navigation">
             {(
@@ -1584,9 +1585,8 @@ function Home({ user }: { user: Viewer | null }) {
                     <Copy value={coachText} label="Copy for this chat" />
                   </div>
                   <p className="small">
-                    The button opens ChatGPT with your coaching brief. To
-                    practise in an existing conversation, paste the copied brief
-                    there.
+                    Choose your examples, copy your lesson and paste it into
+                    ChatGPT Study mode. Your tutor will wait for your answer.
                   </p>
                 </section>
                 <div className="coach-shortcuts">
@@ -1605,10 +1605,9 @@ function Home({ user }: { user: Viewer | null }) {
                     Practice reminders
                   </button>
                 </div>
-                <section className="panel content">
-                  <h2>Your coaching brief</h2>
+                <details className="panel content"><summary>Preview the coaching notes</summary>
                   <p className="prewrap">{coachText}</p>
-                </section>
+                </details>
               </div>
             )}
           </>
@@ -1616,7 +1615,7 @@ function Home({ user }: { user: Viewer | null }) {
       </main>
       <footer className="footer">
         <span>
-          <span className="footer-brand">Number Studio</span> · Mental maths
+          <span className="footer-brand">NumberSense</span> · Mental maths
           practice
         </span>
         {sync && <span>{sync}</span>}

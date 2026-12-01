@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import "./globals.css";
 export const metadata: Metadata = {
-  title: "Number Studio · Mental maths",
-  description: "Your private mental maths practice studio.",
+  title: "NumberSense · Mental maths",
+  description: "Build mental maths fluency with guided lessons, timed practice and friendly challenges.",
   icons: { icon: "/favicon.svg" },
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
