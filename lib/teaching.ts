@@ -24,7 +24,7 @@ export const guides: Record<string, Guide> = {
   "percent-parts": {
     recognise: "Look for rates ending in 5 that split into tens and a five.",
     mistake:
-      "35% of £240 is 30% plus 5% of £240. Taking 5% of the 30% share changes the amount.",
+      "35% of 240 is 30% plus 5% of 240. Taking 5% of the 30% share changes the amount.",
     check:
       "35% is greater than one quarter and less than half. Check the exact sum against these bounds.",
   },
@@ -76,15 +76,15 @@ export const guides: Record<string, Guide> = {
     recognise:
       "Nine groups are one fewer than ten. Eleven groups are one more. Decide the direction before multiplying.",
     mistake:
-      "At £22 an hour, one hour less than ten removes £22 from £220. Subtract the value of a whole group.",
+      "Ten trays of 22 seeds hold 220 seeds. For nine trays, remove all 22 seeds from one tray.",
     check:
-      "Nine hours should cost a little less than £220. £198 fits, and £198 + £22 restores £220.",
+      "Nine trays should hold fewer than 220 seeds. Check backwards: 198 + 22 restores 220.",
   },
   quarters: {
     recognise:
       "Read the question carefully. It may ask for the discount or for the amount you pay afterwards.",
     mistake:
-      "A 25% discount on £84 saves £21. The payment is £63. Both numbers can appear in the same problem.",
+      "A 25% discount on an 84-credit item saves 21 credits. The payment is 63 credits. Both numbers can appear in the same problem.",
     check:
       "The discount and the payment must add back to the price on the label.",
   },
@@ -121,8 +121,8 @@ export const guides: Record<string, Guide> = {
     recognise:
       "Choose this when the rate is 12.5%. Halve the whole, then halve the result, then halve once more.",
     mistake:
-      "For 12.5% of £376, £94 is only the second halving. One more brings you to £47.",
-    check: "Double £47 three times. You get £94, £188 and finally £376.",
+      "For 12.5% of 376, 94 is only the second halving. One more brings you to 47.",
+    check: "Double 47 three times. You get 94, 188 and finally 376.",
   },
   "split-large": {
     recognise:

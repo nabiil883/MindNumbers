@@ -1,3 +1,4 @@
+import { accountFetch } from "./request-account";
 import type { Session } from "./maths";
 let scope = "";
 const storagePrefix = () => "numberstudio.v5:" + scope + ":";
@@ -6,7 +7,7 @@ export function scopedFetch(path: string, options: RequestInit = {}) {
     return Promise.reject(new Error("Sign in to sync."));
   const headers = new Headers(options.headers);
   headers.set("x-number-studio-account", scope);
-  return fetch(path, { ...options, headers });
+  return accountFetch(path, { ...options, headers });
 }
 export async function prepareAccount(account: string) {
   scope = account;

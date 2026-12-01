@@ -29,7 +29,7 @@ export const books = {
     author: "Bill Handley",
     stage: "Intermediate to expert",
     theme:
-      "Reference numbers for multiplication. The studio builds from friendly anchors to products on either side of 100.",
+      "Reference numbers for multiplication. The lessons build from familiar anchors to products on either side of 100.",
     url: "https://books.google.com/books/about/Speed_Mathematics.html?id=I30gJQAACAAJ",
     link: "View the book details",
     colour: "gold",
@@ -209,7 +209,7 @@ export const lessons: Lesson[] = [
     why: "Multiplication distributes over addition and subtraction. Nine groups have the same value as ten groups with one group removed.",
     caution: "The adjustment is a whole group for each unit of difference.",
     explain:
-      "If a shift pays £22 an hour, how could ten hours help you price a nine-hour shift?",
+      "A hall has nine rows of 22 seats. How could a tenth row help you count the seats in the nine real rows?",
     example: q("mul", 22, 9),
     make: (i) => q("mul", i(6, 36), [7, 8, 9, 11, 12][i(0, 4)]),
     work: ({ a, b }) => {
@@ -478,11 +478,11 @@ export function lessonMethod(l: Lesson, q: Problem): Method {
 export function readingBrief(l: Lesson) {
   const book = books[l.book];
   return [
-    "When teaching " +
-      l.title +
-      ", include these clickable resources and explain how to use each:",
-    book.title + " by " + book.author + " — " + book.url,
-    ...studyLinks(l.id).map((r) => r.title + " — " + r.url),
+    "Further study for “" + l.title + "”. Give clickable links and explain what to look for in each source.",
+    book.title + " by " + book.author + " — " + book.url + ". " + book.theme,
+    ...studyLinks(l.id).map(
+      (r) => r.kind + " · " + r.title + " — " + r.url + ". " + r.note,
+    ),
   ].join("\n");
 }
 export function lessonBrief(
@@ -492,39 +492,30 @@ export function lessonBrief(
   deep = false,
   reflection = "",
 ) {
-  const book = books[l.book];
   const practice = lessonDeck(
     l,
     1,
     l.id + "-tutor-" + new Date().toISOString().slice(0, 10),
   )[0];
   return [
-    "Teach me “" +
-      l.title +
-      "” as my Number Studio tutor in British English. Ask one question at a time and wait for me.",
-    "Source: " +
-      book.title +
-      " by " +
-      book.author +
-      " (" +
-      book.url +
-      "). Use original examples. Course principle: " +
-      l.why,
-    "Start by asking how I would approach " +
+    "Be my NumberSense mental maths tutor. Use ChatGPT’s Study mode approach for “" + l.title + "”. Ask one short question per turn and wait for my reasoning.",
+    "Use an interest or real-life context only if I choose one. Otherwise use neutral examples, such as counters, patterns or distances.",
+    "The method applies here: " + l.use + " Its underlying idea: " + l.why,
+    "Start with " +
       prompt(practice) +
       (l.op === "root" ? " to the nearest whole number" : "") +
-      ". Keep its answer and your worked solution hidden until I try. Offer a small hint if I am stuck, explain my particular error, then fade the help with fresh numbers.",
-    "After I solve it, ask me to explain the method in my own words. " +
-      l.explain +
-      " Finish with one unfamiliar application and a delayed review suggestion.",
-    ...studyLinks(l.id).map(
-      (r) => r.kind + ": " + r.title + " — " + r.url + ". " + r.note,
-    ),
+      ". Ask what first step I would take. Let me attempt it before showing an answer.",
+    "Listen for this possible misunderstanding: " + l.caution +
+      " If I get stuck, ask one guiding question. After my attempt, work through the step I missed and let me retry with fresh numbers. If I solve it fluently and explain why, move on.",
     deep
-      ? "Run a deep tutorial in stages: diagnose my prior understanding, build a concrete model, derive the rule, contrast a near miss, then give guided, independent and transfer problems one at a time. Adapt each next question to my explanation. Include the book, linked tutorial and direct YouTube video with clickable links, explaining when to use each. Distinguish the exact shortcut from background material. Do not invent pages, chapters or timestamps."
-      : "Point me to the book, tutorial and video above for further study with clickable links.",
-    reflection ? "My teach-back in my own words: " + reflection : "",
-    "If Number Studio is connected, check my coaching brief first. Ask before saving genuine answers. Use 0 for unknown response times.",
+      ? "Build the concept in stages across our conversation. Show a concrete model, connect it to the symbols, and let me predict the next step in a worked example. Give me a nearby case where the shortcut needs adjusting and ask me to explain the difference. Fade the hints with an independent problem, then let me choose a method in an unfamiliar problem."
+      : "Offer a concise explanation using one small worked example after my attempt. Give me an independent problem and offer to explore the reasoning further.",
+    "For my teach-back, use this question when appropriate: " + l.explain +
+      " Finish with one specific next lesson or exercise based on my answers and a short problem to retrieve from memory tomorrow.",
+    readingBrief(l),
+    "Use original examples. Describe how the book, reading and video support the topic. Attribute particular claims to a source only when verified. Never invent page numbers or video timestamps.",
+    reflection ? "My attempted explanation, for feedback: " + reflection : "",
+    "If the NumberSense coaching connection is available, use only my own practice history and ask before saving genuine answers. Record 0 when a response time is unknown.",
     evidence,
     "Return to this lesson: " + site + "/#lesson/" + l.id,
   ]
@@ -537,30 +528,12 @@ export function application(l: Lesson, p: Problem): string {
   switch (l.id) {
     case "near-double":
     case "bridge":
-      return (
-        "You have " +
-        a +
-        " parcels on the trolley and add " +
-        b +
-        " more. How many parcels are on it now?"
-      );
+      return `You have ${a} counters and add ${b} more. How many counters do you have now?`;
     case "place":
-      return (
-        "One delivery contains " +
-        a +
-        " cartons and the next contains " +
-        b +
-        ". How many cartons are there altogether?"
-      );
+      return `One photo album contains ${a} pictures and another contains ${b}. How many pictures are there altogether?`;
     case "count-up":
     case "round":
-      return (
-        "The van carries " +
-        a +
-        " crates. You unload " +
-        b +
-        " at the first stop. How many are left?"
-      );
+      return `A game starts with ${a} tiles. Players remove ${b} tiles. How many remain?`;
     case "divide-25":
       return (
         "A roll contains " +
@@ -578,21 +551,9 @@ export function application(l: Lesson, p: Problem): string {
     case "percent-parts":
     case "eighth":
     case "quarters":
-      return (
-        "A £" +
-        b +
-        " item has a " +
-        a +
-        "% discount. How many pounds do you save?"
-      );
+      return `A path is ${b} metres long. How many metres is ${a}% of the path?`;
     case "anchor":
-      return (
-        "A job pays £" +
-        a +
-        " per hour for " +
-        b +
-        " hours. What is the gross pay in pounds?"
-      );
+      return `There are ${b} rows of ${a} seats in a hall. How many seats are there altogether?`;
     case "eleven":
       return (
         "There are " +
@@ -603,13 +564,7 @@ export function application(l: Lesson, p: Problem): string {
     case "times-five":
     case "split-large":
     case "near-base":
-      return (
-        "A storeroom has " +
-        a +
-        " trays with " +
-        b +
-        " parts on each tray. How many parts is that?"
-      );
+      return `A mosaic has ${a} rows with ${b} tiles in each row. How many tiles make up the mosaic?`;
     case "ending-five":
       return (
         "A square panel has sides of " +

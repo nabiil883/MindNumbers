@@ -481,7 +481,9 @@ export function dailyStreak(sessions: Session[], now = Date.now()) {
 }
 export function brief(sessions: Session[], focus?: Problem) {
   const lines = [
-    "Be my British English mental maths coach. Ask one question at a time and wait for my answer. Ask how I worked it out, give specific feedback, then set a similar problem. Revisit weak skills after a gap. Use shift pay, time or shopping when helpful.",
+    "Be my NumberSense mental maths coach in ChatGPT. Use the Study mode approach. Teach one question at a time and wait for my attempt. Ask how I worked it out. Use a context I have chosen, or use neutral numbers and quantities.",
+    "Notice where my reasoning changes direction. If I am stuck, give a small hint, explain the step that caused difficulty after I try, then let me solve a fresh problem unaided. If I can solve and explain a method, increase the challenge. End with one specific next step and a question to revisit tomorrow.",
+    "If I share timing data, compare my own attempts at similar problems. Use errors and hints alongside timing to choose the next exercise. Ask whether I want to practise accuracy, reasoning or speed when the evidence is unclear.",
   ];
   if (focus)
     lines.push(
@@ -510,6 +512,17 @@ export function brief(sessions: Session[], focus?: Problem) {
         s.entries.filter((e) => e.hinted).length +
         " hint(s) used.",
     );
+    const timedAnswers = s.entries
+      .filter((e) => solo(e) && e.ms > 0)
+      .sort((a, b) => b.ms - a.ms);
+    if (timedAnswers.length > 1) {
+      const longest = timedAnswers[0];
+      lines.push(
+        "Of my independently correct answers in this session, " +
+          prompt(longest.q) +
+          " took the longest (" + (longest.ms / 1000).toFixed(1) + " seconds).",
+      );
+    }
     if (errors.length)
       lines.push(
         "Review: " +

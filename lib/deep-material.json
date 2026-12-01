@@ -107,29 +107,29 @@
       "Subtracting two boxes would give the total for eight boxes.",
       "Yes. The two extra boxes hold 2 × 27 = 54 items. The total is 324."
     ],
-    "transfer": "Price nine tickets at £16 each. Use a ten-ticket anchor, then explain how the same anchor would price eleven tickets."
+    "transfer": "A page holds 16 photos. How many photos fill nine pages? Use ten pages as an anchor, then explain how the same anchor helps with eleven pages."
   },
   "quarters": {
     "intuition": "A percentage is a share out of 100. Four equal shares of 25% make the whole, so 75% is three of those shares. Label the share before deciding whether to add or subtract it.",
     "walkthrough": [
-      "For 75% of £148, first find half: £148 ÷ 2 = £74.",
-      "Halve again for a quarter: £74 ÷ 2 = £37.",
-      "Take three quarters: £37 × 3 = £111. As a check, the missing quarter brings £111 back to £148."
+      "A 148-litre tank is 75% full. Half a tank is 148 ÷ 2 = 74 litres.",
+      "Halve 74 again. A quarter of the tank holds 37 litres.",
+      "Three quarters is 3 × 37 = 111 litres. Adding the missing 37 litres brings the total back to 148."
     ],
-    "contrast": "A question asking ‘how much do you save?’ and one asking ‘how much do you pay?’ can use the same discount but need different answers.",
-    "question": "A £124 coat has 25% off. What will you pay?",
+    "contrast": "If you use a quarter of a full tank, the amount used and the amount remaining are different shares of the same whole. Which share does the question ask for?",
+    "question": "A full tank holds 124 litres. You use 25% of the water. How many litres remain?",
     "choices": [
-      "£93",
-      "£31",
-      "£99"
+      "93 litres",
+      "31 litres",
+      "99 litres"
     ],
     "correct": 0,
     "feedback": [
-      "Correct. A quarter of £124 is £31, so £124 − £31 = £93.",
-      "£31 is the amount saved. The price paid is the three quarters left over.",
-      "Subtracting £25 would give £99. A 25% discount depends on the original price and is £31 here."
+      "Correct. A quarter of 124 is 31, so 124 − 31 = 93 litres remain.",
+      "You used 31 litres. The three quarters left in the tank are 3 × 31 litres.",
+      "Removing 25 litres would leave 99. Here you remove a quarter of the original 124 litres, which is 31 litres."
     ],
-    "transfer": "A customer says that taking 25% off and then adding 25% restores a price. Use £80 to test the claim and explain each percentage’s starting amount."
+    "transfer": "Start with 80 litres. Remove 25%, then add 25% of what remains. Will you get back to 80? Explain which amount each percentage refers to."
   },
   "ending-five": {
     "intuition": "A number ending in 5 sits halfway between two neighbouring tens. A square with that side is 25 greater than the product of those two tens. Try drawing the two rectangles on squared paper.",
@@ -242,7 +242,7 @@
       "80 is one third of 240. Three lots of 12.5% add to 37.5%, which is larger than a third.",
       "Exactly. 37.5% is three eighths, so multiply 30 by 3 to get 90."
     ],
-    "transfer": "For a £320 budget, work out both the amount spent at 87.5% and the amount left. Which amount is easier to find first, and why?"
+    "transfer": "On a 320-metre route, work out the distance covered at 87.5% and the distance remaining. Which is easier to find first, and why?"
   },
   "split-large": {
     "intuition": "When every tray holds the same quantity, separating a stack into tens of trays and single trays preserves the total. Work out the larger contribution first so you know the approximate size before combining the parts.",
@@ -309,7 +309,7 @@
       "Seven takes you to 64. These hops finish at 87, four past the target.",
       "Yes. The landing points are 60, 80 and 83. The total distance is 26."
     ],
-    "transfer": "You pay £50 for something costing £36.75. Count up to find the change. Name each landing point and the size of each hop."
+    "transfer": "A rider has covered 36.75 km of a 50 km route. Count up to find the distance left. Name each landing point and the size of each hop."
   },
   "times-five": {
     "intuition": "Five is half of ten. Scaling one group up to ten and then taking half of the total preserves five groups. When the other number is even, halving it first gives an equally convenient route.",
@@ -353,7 +353,7 @@
       "Yes. Three lots of 10% give 72, and 5% gives 12. Together they give 84.",
       "The last 5 means 5%, so its value is 12 units of the original 240."
     ],
-    "transfer": "For 15% of £460, use both 10% + 5% and 20% − 5%. Explain why both routes land on the same figure."
+    "transfer": "A garden covers 460 square metres. Find 15% of its area using both 10% + 5% and 20% − 5%. Why do the two routes give the same area?"
   },
   "diff-squares": {
     "intuition": "Two factors that sit equally far from a centre have a useful symmetry. Widen a square by the gap and shorten it by the same gap. The two main strips cancel, leaving one small square to remove.",
