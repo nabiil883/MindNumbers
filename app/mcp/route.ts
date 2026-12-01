@@ -17,7 +17,7 @@ const tools = [
   {
     name: "get_maths_coaching_brief",
     description:
-      "Read the signed-in learner’s Number Studio results, book-guided lessons and recommended drills before teaching.",
+      "Read the signed-in learner’s NumberSense results, book-guided lessons and recommended drills before teaching.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -115,7 +115,7 @@ export async function POST(req: Request) {
     return reply({
       protocolVersion: rpc.params?.protocolVersion ?? "2025-03-26",
       capabilities: { tools: {} },
-      serverInfo: { name: "Number Studio", version: "2.0" },
+      serverInfo: { name: "NumberSense", version: "2.0" },
     });
   if (rpc.method === "notifications/initialized")
     return new Response(null, { status: 202 });
@@ -180,7 +180,7 @@ export async function POST(req: Request) {
           stage: l.stage,
           book: books[l.book].title,
           link:
-            "https://kaafi-number-studio.akyar883.chatgpt.site/#lesson/" + l.id,
+            "/#lesson/" + l.id,
         })),
         recent: list.slice(0, 5).map((s) => ({
           id: s.id,
