@@ -6,7 +6,7 @@ NumberSense is a mental maths studio for independent practice and friendly compe
 
 Netlify builds the standalone site with the configuration in `netlify.toml`. The guest experience runs in the browser. Use a Free team and its included project subdomain. The app makes no paid AI calls.
 
-For email/password and Google accounts, turn on Netlify Identity, open registration, email verification and the Google provider. Set the Netlify environment variable `NUMBERSENSE_API_ORIGIN` to the HTTPS origin of the NumberSense Sites backend. On that backend, configure `NUMBERSENSE_NETLIFY_SITE_ID` with the Netlify project's fixed UUID and `NUMBERSENSE_NETLIFY_HOST` with its canonical project hostname. Only that Identity instance can authenticate external learners. The backend owns per-account practice, level changes, journals and friend matches. Existing ChatGPT accounts continue on the ChatGPT-linked studio. Different account providers have separate records.
+Email/password and Google use the public project's Netlify Identity service. Open registration with email confirmation lets each learner create their own account. The Netlify Function verifies the learner with the project's Identity endpoint before reading or writing account records. Netlify Database stores practice, level changes, lesson notes and friend matches. Migrations live in `netlify/database/migrations`. ChatGPT Study mode opens in the learner's own chat. Sign-in and data on the original Sites edition remain separate.
 
 Guest practice stays in the current browser. Use separate browser profiles on shared devices. Learners review a coaching brief before sharing it with ChatGPT.
 
