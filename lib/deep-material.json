@@ -1,0 +1,402 @@
+{
+  "bridge": {
+    "intuition": "A full ten is an easy place to pause. Picture two piles of counters. You may slide a few counters from the second pile to the first; their combined size stays the same.",
+    "walkthrough": [
+      "For 47 + 8, find the gap from 47 to 50. It takes 3.",
+      "Break the 8 into 3 and 5. Spend the 3 to reach 50 and keep the 5 in mind.",
+      "Combine the piles again: 50 + 5 = 55. As a check, 55 − 8 returns you to 47."
+    ],
+    "contrast": "Compare 47 + 8 with 47 + 3. The first sum has five more counters, so its answer must be five beyond 50.",
+    "question": "You need 66 + 7. Which rearrangement keeps every unit?",
+    "choices": [
+      "70 + 7",
+      "70 + 3",
+      "70 + 4"
+    ],
+    "correct": 1,
+    "feedback": [
+      "The extra 4 that filled the gap is still in the second pile here. Count it once.",
+      "Yes. Move 4 out of 7 to reach 70. The remaining 3 makes 73.",
+      "Four is the amount you moved. The amount left after moving it is 3."
+    ],
+    "transfer": "Explain 58 + 7 to someone using the words ‘gap’ and ‘left’. What stays the same as you move the numbers?"
+  },
+  "place": {
+    "intuition": "Say 58 aloud: fifty-eight. The name tells you which two pieces to add. Starting with the large piece gives you a useful running total even if the units cross another ten.",
+    "walkthrough": [
+      "For 64 + 58, keep 64 whole and split 58 into 50 and 8.",
+      "Add the tens: 64 + 50 = 114. Hold that subtotal.",
+      "Add the units: 114 + 8 = 122. Check by changing 58 to 60 and giving 2 back from 124."
+    ],
+    "contrast": "When one number ends in 9, rounding can take fewer steps. When you can hear the tens and units clearly, splitting makes the place values easy to track.",
+    "question": "After adding the tens in 76 + 49, what should you hold and what remains?",
+    "choices": [
+      "Hold 80 and add 9.",
+      "Hold 116 and add 49.",
+      "Hold 116 and add 9."
+    ],
+    "correct": 2,
+    "feedback": [
+      "The 4 in 49 represents four tens, worth 40. Adding 4 accounts for too little.",
+      "You have already added the 40 in 49. Adding the full 49 counts those tens twice.",
+      "Exactly. The subtotal is 76 + 40 = 116, with just 9 left. The total is 125."
+    ],
+    "transfer": "Choose between splitting and rounding for 56 + 38. Solve it both ways and explain which interim number was easier to hold."
+  },
+  "round": {
+    "intuition": "Subtraction measures what remains after an amount has been removed. Rounding the amount removed changes the remainder. Imagine checking the change after giving a cashier slightly too much.",
+    "walkthrough": [
+      "For 83 − 38, replace 38 with 40 to make the first step easy.",
+      "83 − 40 = 43. Removing 40 took away 2 more than the original 38.",
+      "Put the extra 2 back: 43 + 2 = 45. Check by rebuilding 83 from 45 + 38."
+    ],
+    "contrast": "If the amount removed were 42, subtracting 40 would leave 2 still to remove. Say ‘took too much’ or ‘still owe some’ before adjusting.",
+    "question": "You worked out 93 − 50 = 43. What is 93 − 49?",
+    "choices": [
+      "44",
+      "42",
+      "43"
+    ],
+    "correct": 0,
+    "feedback": [
+      "Right. Taking away one fewer leaves one more, so add 1 to 43.",
+      "Taking away another 1 would model subtracting 51. Here the amount removed fell to 49.",
+      "43 is the answer for removing 50. Return the extra unit you removed."
+    ],
+    "transfer": "Make up a shopping example for 71 − 29. Explain why the correction goes upwards, then reverse the calculation to check."
+  },
+  "divide": {
+    "intuition": "Division can ask how many equal groups fit. If the total and the group size both shrink by the same factor, the number of groups stays fixed. Think of measuring one distance in metres and then in centimetres.",
+    "walkthrough": [
+      "For 224 ÷ 28, imagine making packets of 28. Halve both measurements to get 112 ÷ 14.",
+      "Both numbers are still even, so halve again: 56 ÷ 7.",
+      "Eight groups of 7 fit into 56. The original quotient is also 8; 8 × 28 = 224."
+    ],
+    "contrast": "If you halve only the group size, twice as many groups fit. If you halve only the total, half as many fit. Scaling both is what preserves the quotient.",
+    "question": "Which smaller calculation has exactly the same value as 192 ÷ 24?",
+    "choices": [
+      "96 ÷ 24",
+      "96 ÷ 12",
+      "192 ÷ 12"
+    ],
+    "correct": 1,
+    "feedback": [
+      "Only the total was halved. This gives four groups, half as many as the original.",
+      "Yes. Both quantities were halved. Eight groups of 12 correspond to eight groups of 24.",
+      "Only the divisor was halved. Sixteen smaller groups fit, twice the original count."
+    ],
+    "transfer": "Show two different ways to shrink 180 ÷ 30. What would you say to someone who divided the two numbers by different factors?"
+  },
+  "anchor": {
+    "intuition": "When a multiplication fact slips your mind, build it from a fact you know. One extra group adds the whole group size. One missing group removes the whole group size.",
+    "walkthrough": [
+      "To find 9 × 34, start from ten groups: 10 × 34 = 340.",
+      "Nine groups need one fewer group of 34, so subtract 34: 340 − 30 = 310, then 310 − 4 = 306.",
+      "Check with three groups of three: 3 × 34 = 102, and 3 × 102 = 306."
+    ],
+    "contrast": "The same anchor works above ten. Eleven groups would add 34 to 340. Notice how crossing from below ten to above ten changes the correction.",
+    "question": "For 12 boxes with 27 items each, which adjustment to 270 gives the total?",
+    "choices": [
+      "Add 2.",
+      "Subtract 54.",
+      "Add 54."
+    ],
+    "correct": 2,
+    "feedback": [
+      "Two extra boxes contribute all the items in those boxes. Each holds 27.",
+      "Subtracting two boxes would give the total for eight boxes.",
+      "Yes. The two extra boxes hold 2 × 27 = 54 items. The total is 324."
+    ],
+    "transfer": "Price nine tickets at £16 each. Use a ten-ticket anchor, then explain how the same anchor would price eleven tickets."
+  },
+  "quarters": {
+    "intuition": "A percentage is a share out of 100. Four equal shares of 25% make the whole, so 75% is three of those shares. Label the share before deciding whether to add or subtract it.",
+    "walkthrough": [
+      "For 75% of £148, first find half: £148 ÷ 2 = £74.",
+      "Halve again for a quarter: £74 ÷ 2 = £37.",
+      "Take three quarters: £37 × 3 = £111. As a check, the missing quarter brings £111 back to £148."
+    ],
+    "contrast": "A question asking ‘how much do you save?’ and one asking ‘how much do you pay?’ can use the same discount but need different answers.",
+    "question": "A £124 coat has 25% off. What will you pay?",
+    "choices": [
+      "£93",
+      "£31",
+      "£99"
+    ],
+    "correct": 0,
+    "feedback": [
+      "Correct. A quarter of £124 is £31, so £124 − £31 = £93.",
+      "£31 is the amount saved. The price paid is the three quarters left over.",
+      "Subtracting £25 would give £99. A 25% discount depends on the original price and is £31 here."
+    ],
+    "transfer": "A customer says that taking 25% off and then adding 25% restores a price. Use £80 to test the claim and explain each percentage’s starting amount."
+  },
+  "ending-five": {
+    "intuition": "A number ending in 5 sits halfway between two neighbouring tens. A square with that side is 25 greater than the product of those two tens. Try drawing the two rectangles on squared paper.",
+    "walkthrough": [
+      "For 85², the neighbouring tens are 80 and 90. Their product is 8 × 9 hundreds, or 7,200.",
+      "Write 80 × 90 as 85 × (85 + 5) − 5 × (85 + 5). The two terms involving 5 × 85 cancel, leaving 85² − 25.",
+      "Therefore 85² = 7,200 + 25 = 7,225. The ‘append 25’ rule is shorthand for adding 25 after multiplying by 100."
+    ],
+    "contrast": "Test the final digit first. The gap from 84 to 80 is 4, while the gap to 90 is 6. The two equal offsets used in the proof have gone.",
+    "question": "Which calculation correctly gives 105²?",
+    "choices": [
+      "100 × (10 × 10) + 25",
+      "100 × (10 × 11) + 25",
+      "100 × (1 × 2) + 25"
+    ],
+    "correct": 1,
+    "feedback": [
+      "These leading factors must be neighbours, because 105 lies between 100 and 110.",
+      "Yes. The leading block is 10 × 11 = 110. The square is 11,025.",
+      "The digits before the final 5 form the whole number 10. Dropping its zero changes the size of the answer."
+    ],
+    "transfer": "Use neighbouring tens to explain 65² to someone who doubts the rule. Can you predict the last two digits of 205² before finding its value?"
+  },
+  "eleven": {
+    "intuition": "Eleven groups are ten groups plus one. Imagine lining up a number with its ten-times version. The overlap explains why each column receives two neighbouring digits and sometimes a carry.",
+    "walkthrough": [
+      "For 367 × 11, think of 3,670 + 367. The units column ends in 7.",
+      "The tens column combines 6 and 7: 13. Write 3 in the tens place and carry 1.",
+      "The hundreds column combines 3 + 6 + that carry = 10. Write 0 and carry 1 again.",
+      "The thousands digit is 3 + 1 = 4. Read the full result as 4,037."
+    ],
+    "contrast": "Keeping just the last digit of each neighbour sum loses a ten whenever the sum reaches 10. A written zero can be an essential place holder.",
+    "question": "How should you handle the neighbour sum in 78 × 11?",
+    "choices": [
+      "Insert 15 between 7 and 8 to get 7,158.",
+      "Write the 5 in the middle to get 758.",
+      "Write 5 tens and carry 1 hundred to get 858."
+    ],
+    "correct": 2,
+    "feedback": [
+      "Each column holds one digit. The 15 tens must become one hundred and five tens.",
+      "The 5 tens are correct, but the extra hundred still needs to travel left.",
+      "Exactly. Start at the right with 8 units; 15 tens give 5 tens and a carry, raising the left digit to 8."
+    ],
+    "transfer": "Use separate column names to talk someone through 286 × 11. Verify your result using ten copies plus one copy."
+  },
+  "near-base": {
+    "intuition": "Start with a 100-by-100 square. Adjusting the sides adds or removes strips. Where those strips meet, a small corner needs one final correction. The signs of the two side changes tell you what happens to that corner.",
+    "walkthrough": [
+      "For 96 × 107, write the two sides as 100 − 4 and 100 + 7.",
+      "Their combined change is −4 + 7 = 3. The square and its main strips contribute 100 × 103 = 10,300.",
+      "Multiply the changes: −4 × 7 = −28. Correct the corner: 10,300 − 28 = 10,272.",
+      "Check by starting at the other end: 107 × 100 − 107 × 4 = 10,700 − 428 = 10,272."
+    ],
+    "contrast": "When both factors are below 100, the two negative offsets give a positive corner. With one factor on each side, the corner is negative.",
+    "question": "For 98 × 103 the main piece is 10,100. What happens to the corner?",
+    "choices": [
+      "Subtract 6 to get 10,094.",
+      "Add 6 to get 10,106.",
+      "Subtract 5 to get 10,095."
+    ],
+    "correct": 0,
+    "feedback": [
+      "Correct. The offsets are −2 and +3, whose product is −6.",
+      "The factors lie on opposite sides of 100. Their signed offsets multiply to a negative number.",
+      "The corner measures 2 by 3. Multiplying its side lengths gives 6."
+    ],
+    "transfer": "Compare 98 × 97 and 98 × 103. Predict the sign of each corner before calculating either product. How would you sketch the first one?"
+  },
+  "root": {
+    "intuition": "Finding a square root reverses squaring. To round the answer, locate the original number between two squares and test which side of the halfway root it occupies. Very close decisions reward checking the boundary exactly.",
+    "walkthrough": [
+      "For √2,070, find neighbouring squares: 45² = 2,025 and 46² = 2,116.",
+      "The halfway root is 45.5. Square it using 45 × 46 + 0.25 = 2,070.25.",
+      "Since 2,070 is just below that threshold, its root is just below 45.5. To the nearest whole number the answer is 45.",
+      "Changing the radicand by just one unit to 2,071 tips the rounded root up to 46."
+    ],
+    "contrast": "Giving the bounding integers settles a range. Choosing the nearest integer requires a second decision. Keeping the requested precision in view tells you when you can stop.",
+    "question": "25.5² = 650.25. How do √650 and √651 round to whole numbers?",
+    "choices": [
+      "Both round to 25.",
+      "They round to 25 and 26, respectively.",
+      "Both round to 26."
+    ],
+    "correct": 1,
+    "feedback": [
+      "650 belongs on the lower side, but 651 has crossed the halfway threshold.",
+      "Yes. The first root lies just below 25.5 and the second lies just above it.",
+      "651 belongs on the upper side, but 650 is still below 650.25."
+    ],
+    "transfer": "Make two whole-number areas whose square roots round to different answers around 35.5. Explain how you placed the boundary."
+  },
+  "eighth": {
+    "intuition": "A percentage with a decimal can hide a simple fraction. Doubling 12.5% gives 25%, doubling again gives 50%, and a third doubling gives 100%. Reverse the journey to find one eighth of any whole.",
+    "walkthrough": [
+      "Find 12.5% of 552. Halve 552 to get 276, which represents 50%.",
+      "Halve 276 to get 138, which represents 25%.",
+      "Halve 138 to get 69, which represents 12.5%. Check that 8 × 69 = 552."
+    ],
+    "contrast": "One eighth, three eighths and seven eighths share the same building block. Establish the value of one eighth before deciding how many to take.",
+    "question": "One eighth of 240 is 30. How much is 37.5% of 240?",
+    "choices": [
+      "30",
+      "80",
+      "90"
+    ],
+    "correct": 2,
+    "feedback": [
+      "30 accounts for the first 12.5%. Two more equal shares are needed.",
+      "80 is one third of 240. Three lots of 12.5% add to 37.5%, which is larger than a third.",
+      "Exactly. 37.5% is three eighths, so multiply 30 by 3 to get 90."
+    ],
+    "transfer": "For a £320 budget, work out both the amount spent at 87.5% and the amount left. Which amount is easier to find first, and why?"
+  },
+  "split-large": {
+    "intuition": "When every tray holds the same quantity, separating a stack into tens of trays and single trays preserves the total. Work out the larger contribution first so you know the approximate size before combining the parts.",
+    "walkthrough": [
+      "For 214 × 36, split the 36 groups into 30 groups and 6 groups.",
+      "214 × 30 = 6,420. Hold that number. For the second part, 200 × 6 + 14 × 6 = 1,200 + 84 = 1,284.",
+      "Combine the partial products: 6,420 + 1,200 = 7,620; adding 84 gives 7,704.",
+      "Check the scale against 200 × 36 = 7,200. The extra 14 per group add 504, bringing you to 7,704."
+    ],
+    "contrast": "A multiplier ending in 9 can also be represented by the next ten minus one group. Try both representations before choosing the one with easier partial products.",
+    "question": "For 163 × 52, which pair of partial products covers all 52 groups?",
+    "choices": [
+      "8,150 and 326",
+      "815 and 326",
+      "8,150 and 32"
+    ],
+    "correct": 0,
+    "feedback": [
+      "Yes. Fifty groups contribute 8,150 and two groups contribute 326. Together they make 8,476.",
+      "815 covers five groups. Its missing factor of ten leaves 45 groups uncounted.",
+      "Two groups of 163 contain 326 items. The second product has lost a place value."
+    ],
+    "transfer": "Estimate 198 × 47 before calculating. Solve once by splitting 47, then by treating 198 as 200 − 2. Which route is easier to check?"
+  },
+  "near-double": {
+    "intuition": "A pair of nearly equal numbers can borrow a familiar double. The useful question is how the original pair differs from two copies of the number you doubled.",
+    "walkthrough": [
+      "For 18 + 19, use the nearby fact 18 + 18 = 36.",
+      "The second number in the original sum is one more than 18. Add that 1 to 36 to get 37.",
+      "Double the larger number as a check: 19 + 19 = 38. The original pair has one fewer, so 38 − 1 = 37."
+    ],
+    "contrast": "If the numbers are two apart, an equal exchange can make an exact double. For 18 + 20, move one from 20 to 18 and double 19.",
+    "question": "You know 38 + 38 = 76. Which adjustment gives 38 + 37?",
+    "choices": [
+      "Add one to get 77.",
+      "Subtract one to get 75.",
+      "Subtract two to get 74."
+    ],
+    "correct": 1,
+    "feedback": [
+      "Replacing one copy of 38 with 37 makes the sum smaller.",
+      "Exactly. Only one of the two numbers went down by 1, so the sum falls by 1.",
+      "Only one copy changed. Subtracting 2 would give the sum of 37 + 37."
+    ],
+    "transfer": "Teach a friend two ways to find 24 + 25. Use the smaller double once and the larger double once. Why do the adjustments have opposite signs?"
+  },
+  "count-up": {
+    "intuition": "Imagine walking along a number line between two prices. The distance is the difference. Starting at the smaller number lets you use easy upward hops while keeping the total distance travelled.",
+    "walkthrough": [
+      "For 102 − 67, begin at 67 and hop 3 to reach 70.",
+      "Hop another 30 to reach 100, then 2 more to reach 102.",
+      "Add the hop sizes: 3 + 30 + 2 = 35. Rebuild the upper endpoint as a check: 67 + 35 = 102."
+    ],
+    "contrast": "Counting up is especially useful for numbers that are close or straddle a round number. If you want the difference between 980 and 1,000, a single hop is enough.",
+    "question": "For 83 − 57, which hops form a complete journey from 57 to 83?",
+    "choices": [
+      "3, then 23, then 3",
+      "7, then 20, then 3",
+      "3, then 20, then 3"
+    ],
+    "correct": 2,
+    "feedback": [
+      "The first hop reaches 60 and the next 23 already reaches 83. The extra 3 overshoots.",
+      "Seven takes you to 64. These hops finish at 87, four past the target.",
+      "Yes. The landing points are 60, 80 and 83. The total distance is 26."
+    ],
+    "transfer": "You pay £50 for something costing £36.75. Count up to find the change. Name each landing point and the size of each hop."
+  },
+  "times-five": {
+    "intuition": "Five is half of ten. Scaling one group up to ten and then taking half of the total preserves five groups. When the other number is even, halving it first gives an equally convenient route.",
+    "walkthrough": [
+      "For 38 × 5, picture ten groups of 38. Their total is 380.",
+      "Five groups are half of those ten, so halve 380 to get 190.",
+      "Check by halving before scaling: half of 38 is 19, and 19 × 10 also gives 190."
+    ],
+    "contrast": "With an odd number, halving first introduces a half. Multiplying by ten first gives an even total that is usually easy to halve.",
+    "question": "What is the cleanest whole-number route to 47 × 5?",
+    "choices": [
+      "470 ÷ 2 = 235",
+      "47 ÷ 2 = 23, then 23 × 10 = 230",
+      "470 − 5 = 465"
+    ],
+    "correct": 0,
+    "feedback": [
+      "Correct. Ten copies total 470. Half of that is five copies, or 235.",
+      "Half of 47 is 23.5. Discarding the half loses 5 when you multiply by ten.",
+      "Ten copies minus five individual units is different from taking half of the copies."
+    ],
+    "transfer": "A shop sells packs of five clips. Find the total in 76 packs and then 77 packs. Which route do you prefer in each case?"
+  },
+  "percent-parts": {
+    "intuition": "Break a percentage into shares that you can already find. Each share must use the same starting amount. Keeping the whole fixed is what makes the pieces add back to the requested rate.",
+    "walkthrough": [
+      "For 17.5% of 360, split the rate into 10%, 5% and 2.5%.",
+      "Ten per cent of 360 is 36. Halve 36 for 5%, giving 18, then halve 18 for 2.5%, giving 9.",
+      "Collect the pieces: 36 + 18 + 9 = 63. Check from the other direction: 20% is 72, and taking off 2.5% leaves 63."
+    ],
+    "contrast": "Applying 10% and then 5% to a running balance changes the starting quantity for the second share. When decomposing one rate, label each piece ‘of the original whole’.",
+    "question": "You want 35% of 240. Which sum combines the correct shares?",
+    "choices": [
+      "24 + 12",
+      "72 + 12",
+      "72 + 5"
+    ],
+    "correct": 1,
+    "feedback": [
+      "24 + 12 combines 10% and 5% of 240. It reaches 15%.",
+      "Yes. Three lots of 10% give 72, and 5% gives 12. Together they give 84.",
+      "The last 5 means 5%, so its value is 12 units of the original 240."
+    ],
+    "transfer": "For 15% of £460, use both 10% + 5% and 20% − 5%. Explain why both routes land on the same figure."
+  },
+  "diff-squares": {
+    "intuition": "Two factors that sit equally far from a centre have a useful symmetry. Widen a square by the gap and shorten it by the same gap. The two main strips cancel, leaving one small square to remove.",
+    "walkthrough": [
+      "For 47 × 53, notice both numbers are 3 away from 50. Write the product as (50 − 3) × (50 + 3).",
+      "Expand it mentally: 50² + 150 − 150 − 9. The two 150s cancel.",
+      "Remove the square of the gap: 2,500 − 9 = 2,491. Check by subtracting three lots of 53 from fifty lots: 2,650 − 159 = 2,491."
+    ],
+    "contrast": "Always check both distances from the proposed centre. The shortcut around 50 is exact for 47 × 53. For 47 × 54 the offsets from 50 have different sizes, so the strips would leave a remainder.",
+    "question": "For 68 × 72, what correction belongs with 70²?",
+    "choices": [
+      "Subtract 2.",
+      "Add 4.",
+      "Subtract 4."
+    ],
+    "correct": 2,
+    "feedback": [
+      "Two is the side length of the missing corner. Its area is two times two.",
+      "The missing square is removed from the central square.",
+      "Correct. Both factors are two from 70, so subtract 2². The product is 4,896."
+    ],
+    "transfer": "Create two different products centred on 40. As their factors move further apart, explain what happens to their product and why."
+  },
+  "divide-25": {
+    "intuition": "Four groups of 25 make 100. If the question is ‘how many groups of 25?’, multiplying both quantities by four changes the group size to a friendly hundred and preserves the count.",
+    "walkthrough": [
+      "For 1,425 ÷ 25, multiply the group size by 4 to turn 25 into 100.",
+      "Multiply the total by the same 4. Double 1,425 to get 2,850, then double again to get 5,700.",
+      "Now divide by 100: 5,700 ÷ 100 = 57. Check with 50 groups of 25 plus 7 groups of 25: 1,250 + 175 = 1,425."
+    ],
+    "contrast": "A non-multiple of 25 can give a decimal quotient. Whether that decimal is a valid answer depends on whether the situation allows part of a group.",
+    "question": "Which calculation tells you how many groups of 25 fit into 650?",
+    "choices": [
+      "(650 × 4) ÷ 100",
+      "(650 ÷ 4) ÷ 100",
+      "650 ÷ 100"
+    ],
+    "correct": 0,
+    "feedback": [
+      "Yes. 2,600 ÷ 100 gives 26 groups. The total and the size of a group were both multiplied by four.",
+      "The divisor grew fourfold. Dividing the total by four would change the quotient twice in the wrong direction.",
+      "Dividing by 100 counts hundreds. Each hundred contains four groups of 25."
+    ],
+    "transfer": "You have 675 items and boxes of 25. Explain two routes to the number of full boxes. What would change if you had one more item?"
+  }
+}
