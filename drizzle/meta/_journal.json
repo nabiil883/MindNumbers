@@ -1,0 +1,34 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1796075505952,
+      "tag": "0000_light_mattie_franklin",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796087357592,
+      "tag": "0001_conscious_captain_midlands",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796091209601,
+      "tag": "0002_friend_arena",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796091552450,
+      "tag": "0003_lesson_journal",
+      "breakpoints": true
+    }
+  ]
+}
