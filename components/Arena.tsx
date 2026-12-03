@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Trophy,
   Users,
@@ -8,35 +8,44 @@ import {
   KeyRound,
   Check,
   Medal,
+  Radio,
+  Timer,
 } from "lucide-react";
-import { scopedFetch } from "../lib/local-practice";
-import { answer, parseAnswer, prompt, right } from "../lib/maths";
+import { arenaApi as api } from "../lib/arena-client";
+import { RaceRoom, AnswerReview } from "./RaceRoom";
+import { parseAnswer, prompt } from "../lib/maths";
 import type { Viewer } from "../lib/identity";
 import {
   matchSize,
+  raceSeconds,
+  type MatchSummary,
+  type RaceMode,
   outcome,
   type ArenaState,
   type MatchView,
 } from "../lib/arena-model";
 import { stageLabel } from "../lib/progression";
 import { Copy, LevelSelect } from "./Widgets";
-async function api<T>(path: string, body?: object): Promise<T> {
-  const r = await scopedFetch(
-    "/api/arena" + path,
-    body
-      ? {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        }
-      : { cache: "no-store" },
-  );
-  if (!r.ok) {
-    const result = (await r.json()) as { error?: string };
-    throw Error(result.error ?? "Could not load the arena.");
-  }
-  return (await r.json()) as T;
+function raceFromHash() {
+  return typeof window !== "undefined"
+    ? (/^#arena\/race\/([a-f0-9-]{36})$/i.exec(location.hash)?.[1] ?? null)
+    : null;
 }
+function matchLabel(m: MatchSummary) {
+  if (m.theirScore !== null)
+    return outcome(m) + " · " + m.myScore + "–" + m.theirScore;
+  if (!m.clock)
+    return m.mine === matchSize ? "Waiting for friend" : m.mine + "/8 answered";
+  if (m.clock.done) return "Waiting for friend";
+  if (m.clock.start) return "In progress";
+  if (m.clock.mode === "timed") return "Your turn is ready";
+  return m.clock.peerReady ? m.name + " is ready" : "Join the lobby";
+}
+const modeNames = {
+  live: "Live race",
+  timed: "Timed turns",
+  classic: "Classic",
+};
 export function Arena({
   user,
   level,
@@ -46,6 +55,26 @@ export function Arena({
   level: number;
   onFinish: () => void;
 }) {
+  const [race, setRace] = useState(raceFromHash);
+  const [mode, setMode] = useState<RaceMode | "classic">("live");
+  const [seconds, setSeconds] = useState<number>(60);
+  useEffect(() => {
+    const route = () => setRace(raceFromHash());
+    window.addEventListener("popstate", route);
+    return () => window.removeEventListener("popstate", route);
+  }, []);
+  function openRace(id: string) {
+    history.replaceState(null, "", "#arena/race/" + id);
+    setRace(id);
+    window.scrollTo(0, 0);
+  }
+  function closeRace() {
+    history.replaceState(null, "", "#arena");
+    setRace(null);
+    setError("");
+    setNotice("");
+    window.scrollTo(0, 0);
+  }
   const [data, setData] = useState<ArenaState | null>(null),
     [match, setMatch] = useState<MatchView | null>(null),
     [levelChoice, setLevel] = useState(level),
@@ -58,11 +87,14 @@ export function Arena({
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [edit, setEdit] = useState(false);
-  const load = useCallback(async () => setData(await api<ArenaState>("")), []);
+  async function load() {
+    setData(await api<ArenaState>(""));
+  }
   useEffect(() => {
-    if (!user) return;
+    if (!user || race || match) return;
     let live = true;
     async function refresh() {
+      if (document.hidden) return;
       try {
         const s = await api<ArenaState>("");
         if (live) setData(s);
@@ -73,13 +105,13 @@ export function Arena({
     }
     void refresh();
     window.addEventListener("focus", refresh);
-    const id = setInterval(refresh, 20000);
+    const id = setInterval(refresh, 6000);
     return () => {
       live = false;
       clearInterval(id);
       window.removeEventListener("focus", refresh);
     };
-  }, [user]);
+  }, [user, race, match]);
   const waiting =
     match?.mine === matchSize && match.theirScore === null ? match.id : null;
   useEffect(() => {
@@ -162,8 +194,8 @@ export function Arena({
   );
   const profile = data?.profile;
   const settled = data?.matches.filter((m) => m.theirScore !== null) ?? [];
-  const wins = settled.filter((m) => m.myScore > m.theirScore!).length;
-  const draws = settled.filter((m) => m.myScore === m.theirScore).length;
+  const wins = settled.filter((m) => outcome(m) === "You won").length;
+  const draws = settled.filter((m) => outcome(m) === "Draw").length;
   const nameForm = (
     <form
       className="arena-form"
@@ -193,6 +225,10 @@ export function Arena({
       </button>
     </form>
   );
+  if (user && race)
+    return (
+      <RaceRoom key={race} id={race} back={closeRace} onFinish={onFinish} />
+    );
   if (match)
     return (
       <div className="narrow arena-play">
@@ -300,26 +336,7 @@ export function Arena({
             </>
           )}
         </div>
-        {match.review && (
-          <section className="panel content">
-            <h2>Your answer review</h2>
-            <ul className="match-review">
-              {match.review.map((e, i) => (
-                <li key={i}>
-                  <b>{prompt(e.q)}</b>
-                  <span>
-                    {right(e)
-                      ? "Correct"
-                      : e.given === null
-                        ? "Skipped"
-                        : "You entered " + e.given}{" "}
-                    · Answer {answer(e.q)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        {match.review && <AnswerReview entries={match.review} />}
       </div>
     );
   return (
@@ -331,8 +348,8 @@ export function Arena({
           </span>
           <h1>Friends arena</h1>
           <p>
-            Eight questions. The same numbers for both players. Play when it
-            suits you and compare scores when you both finish.
+            Race side by side on two devices, take timed turns or play at your
+            own pace. You both get the same eight questions.
           </p>
         </div>
         <div className="arena-emblem" aria-hidden="true">
@@ -363,6 +380,219 @@ export function Arena({
         </section>
       ) : (
         <>
+          {data.matches
+            .filter((m) => m.clock && m.theirScore === null)
+            .map((m) => (
+              <section className="race-invite" key={m.id}>
+                <div>
+                  <strong>
+                    {modeNames[m.clock!.mode]} with {m.name}
+                  </strong>
+                  <small>
+                    {m.clock!.seconds}s · {stageLabel(m.level)} ·{" "}
+                    {matchLabel(m)}
+                  </small>
+                </div>
+                <button className="btn blue" onClick={() => openRace(m.id)}>
+                  {m.clock!.done
+                    ? "Watch result"
+                    : m.clock!.start
+                      ? "Resume race"
+                      : "Join race"}
+                </button>
+              </section>
+            ))}
+          <section className="panel content arena-list">
+            <div className="journey-title">
+              <h2>Your friends</h2>
+              <button
+                className="btn light"
+                disabled={busy}
+                onClick={() => task(load)}
+              >
+                <RefreshCw size={15} />
+                Refresh
+              </button>
+            </div>
+            {!data.friends.length ? (
+              <p>
+                Exchange codes, then accept the request here to unlock your
+                first match.
+              </p>
+            ) : (
+              <>
+                {data.friends.some((f) => f.status === "friend") && (
+                  <>
+                    <div
+                      className="race-modes"
+                      role="group"
+                      aria-label="Challenge mode"
+                    >
+                      {(["live", "timed", "classic"] as const).map((option) => {
+                        const Icon =
+                          option === "live"
+                            ? Radio
+                            : option === "timed"
+                              ? Timer
+                              : Gamepad2;
+                        return (
+                          <button
+                            key={option}
+                            aria-pressed={mode === option}
+                            onClick={() => setMode(option)}
+                          >
+                            <Icon size={19} />
+                            {modeNames[option]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p>
+                      {mode === "live"
+                        ? "Start together and see both scores, each question and every correct, missed or skipped answer as you play."
+                        : mode === "timed"
+                          ? "Play at different times with the same time limit. Compare scores when both turns finish."
+                          : "Play whenever you like without a timer. Scores stay hidden until you both finish."}
+                    </p>
+                    {mode !== "classic" && (
+                      <div
+                        className="race-duration"
+                        role="group"
+                        aria-label="Time limit"
+                      >
+                        <b>Time limit</b>
+                        {raceSeconds.map((n) => (
+                          <button
+                            key={n}
+                            aria-pressed={seconds === n}
+                            onClick={() => setSeconds(n)}
+                          >
+                            {n} sec
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <label className="arena-difficulty">
+                      Challenge difficulty{" "}
+                      <LevelSelect level={levelChoice} onChange={setLevel} />
+                    </label>
+                  </>
+                )}
+                {data.friends.map((f) => {
+                  const open = data.matches.find(
+                    (m) =>
+                      m.peerCode === f.code &&
+                      m.theirScore === null &&
+                      (m.clock?.mode ?? "classic") === mode,
+                  );
+                  return (
+                    <div className="friend-row" key={f.code}>
+                      <div>
+                        <b>{f.name}</b>
+                        <small>
+                          {f.status === "received"
+                            ? "Wants to be friends"
+                            : f.status === "sent"
+                              ? "Request sent"
+                              : "Friend"}
+                        </small>
+                      </div>
+                      <div className="actions">
+                        {f.status === "friend" ? (
+                          <button
+                            className="btn blue"
+                            disabled={busy}
+                            onClick={() =>
+                              task(async () => {
+                                if (open) {
+                                  if (open.clock) openRace(open.id);
+                                  else await play(open.id);
+                                  return;
+                                }
+                                if (mode !== "classic") {
+                                  const result = await api<{ id: string }>("", {
+                                    action: "createRace",
+                                    mode,
+                                    seconds,
+                                    level: levelChoice,
+                                    code: f.code,
+                                    id: crypto.randomUUID(),
+                                  });
+                                  openRace(result.id);
+                                  return;
+                                }
+                                const r = await api<{ id: string }>("", {
+                                  action: "create",
+                                  code: f.code,
+                                  id: crypto.randomUUID(),
+                                  level: levelChoice,
+                                });
+                                await load();
+                                await play(r.id);
+                              })
+                            }
+                          >
+                            <Gamepad2 size={16} />
+                            {open
+                              ? "Open match"
+                              : mode === "live"
+                                ? "Invite to race"
+                                : mode === "timed"
+                                  ? "Send timed challenge"
+                                  : "Challenge"}
+                          </button>
+                        ) : (
+                          <>
+                            {f.status === "received" && (
+                              <button
+                                disabled={busy}
+                                className="btn blue"
+                                onClick={() =>
+                                  task(() =>
+                                    mutate(
+                                      {
+                                        action: "friend",
+                                        code: f.code,
+                                        choice: "accept",
+                                      },
+                                      "Friend added.",
+                                    ),
+                                  )
+                                }
+                              >
+                                <Check size={16} />
+                                Accept
+                              </button>
+                            )}
+                            <button
+                              className="text-btn"
+                              disabled={busy}
+                              onClick={() =>
+                                task(() =>
+                                  mutate(
+                                    {
+                                      action: "friend",
+                                      code: f.code,
+                                      choice: "dismiss",
+                                    },
+                                    "Request closed.",
+                                  ),
+                                )
+                              }
+                            >
+                              {f.status === "received"
+                                ? "Decline"
+                                : "Cancel request"}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </>
+            )}
+          </section>
           <div className="arena-grid">
             <section className="panel content">
               <div className="journey-title">
@@ -426,131 +656,10 @@ export function Arena({
           </div>
           <section className="panel content arena-list">
             <div className="journey-title">
-              <h2>Your friends</h2>
-              <button
-                className="btn light"
-                disabled={busy}
-                onClick={() => task(load)}
-              >
-                <RefreshCw size={15} />
-                Refresh
-              </button>
-            </div>
-            {!data.friends.length ? (
-              <p>
-                Exchange codes, then accept the request here to unlock your
-                first match.
-              </p>
-            ) : (
-              <>
-                <label className="arena-difficulty">
-                  Challenge difficulty{" "}
-                  <LevelSelect level={levelChoice} onChange={setLevel} />
-                </label>
-                {data.friends.map((f) => (
-                  <div className="friend-row" key={f.code}>
-                    <div>
-                      <b>{f.name}</b>
-                      <small>
-                        {f.status === "received"
-                          ? "Wants to be friends"
-                          : f.status === "sent"
-                            ? "Request sent"
-                            : "Friend"}
-                      </small>
-                    </div>
-                    <div className="actions">
-                      {f.status === "friend" ? (
-                        <button
-                          className="btn blue"
-                          disabled={busy}
-                          onClick={() =>
-                            task(async () => {
-                              const open = data.matches.find(
-                                (m) =>
-                                  m.theirScore === null &&
-                                  m.peerCode === f.code,
-                              );
-                              if (open) {
-                                await play(open.id);
-                                return;
-                              }
-                              const r = await api<{ id: string }>("", {
-                                action: "create",
-                                code: f.code,
-                                id: crypto.randomUUID(),
-                                level: levelChoice,
-                              });
-                              await load();
-                              await play(r.id);
-                            })
-                          }
-                        >
-                          <Gamepad2 size={16} />
-                          {data.matches.some(
-                            (m) =>
-                              m.theirScore === null && m.peerCode === f.code,
-                          )
-                            ? "Open match"
-                            : "Challenge"}
-                        </button>
-                      ) : (
-                        <>
-                          {f.status === "received" && (
-                            <button
-                              disabled={busy}
-                              className="btn blue"
-                              onClick={() =>
-                                task(() =>
-                                  mutate(
-                                    {
-                                      action: "friend",
-                                      code: f.code,
-                                      choice: "accept",
-                                    },
-                                    "Friend added.",
-                                  ),
-                                )
-                              }
-                            >
-                              <Check size={16} />
-                              Accept
-                            </button>
-                          )}
-                          <button
-                            className="text-btn"
-                            disabled={busy}
-                            onClick={() =>
-                              task(() =>
-                                mutate(
-                                  {
-                                    action: "friend",
-                                    code: f.code,
-                                    choice: "dismiss",
-                                  },
-                                  "Request closed.",
-                                ),
-                              )
-                            }
-                          >
-                            {f.status === "received"
-                              ? "Decline"
-                              : "Cancel request"}
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </>
-            )}
-          </section>
-          <section className="panel content arena-list">
-            <div className="journey-title">
               <h2>Scoreboard</h2>
               <span className="small">
-                {data.matches.filter((m) => m.theirScore !== null).length}{" "}
-                matches finished
+                {settled.length} {settled.length === 1 ? "match" : "matches"}{" "}
+                finished
               </span>
             </div>
             {settled.length > 0 && (
@@ -567,20 +676,22 @@ export function Arena({
                   <div>
                     <b>You vs {m.name}</b>
                     <small>
-                      {stageLabel(m.level)} ·{" "}
-                      {m.theirScore !== null
-                        ? outcome(m) + " · " + m.myScore + "–" + m.theirScore
-                        : m.mine === 8
-                          ? "Waiting for friend"
-                          : m.mine + "/8 answered"}
+                      {m.clock &&
+                        modeNames[m.clock.mode] +
+                          " · " +
+                          m.clock.seconds +
+                          "s · "}
+                      {stageLabel(m.level)} · {matchLabel(m)}
                     </small>
                   </div>
                   <button
                     className="btn light"
                     disabled={busy}
-                    onClick={() => task(() => play(m.id))}
+                    onClick={() =>
+                      m.clock ? openRace(m.id) : task(() => play(m.id))
+                    }
                   >
-                    {m.mine === 8
+                    {m.theirScore !== null || m.mine === 8
                       ? "View result"
                       : m.mine
                         ? "Resume match"

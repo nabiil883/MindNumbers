@@ -1,3 +1,5 @@
+import { env } from "cloudflare:workers";
+import { listRaces } from "../../../lib/arena-races";
 import { verifiedOwner } from "../../../lib/identity";
 import { getSessions, saveSession, validSession } from "../../../lib/records";
 export const dynamic = "force-dynamic";
@@ -13,6 +15,7 @@ export async function GET(req: Request) {
   const offset = Number(new URL(req.url).searchParams.get("offset") || 0);
   if (!Number.isSafeInteger(offset) || offset < 0)
     return response({ error: "Invalid page" }, 400);
+  if (offset === 0) await listRaces(env.DB!, id, true);
   const records = await getSessions(id, 100, offset);
   return response({
     sessions: records,

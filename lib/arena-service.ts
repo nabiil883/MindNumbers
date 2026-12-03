@@ -1,16 +1,7 @@
+import { createRace, listRaces, raceAction, raceView } from "./arena-races";
 import { z } from "zod";
-import {
-  matchDeck,
-  matchSize,
-  type MatchSummary,
-} from "./arena-model";
-import {
-  allowed,
-  solo,
-  utcDay,
-  type Session,
-  type Entry,
-} from "./maths";
+import { matchDeck, matchSize, type MatchSummary } from "./arena-model";
+import { allowed, solo, utcDay, type Session, type Entry } from "./maths";
 const json = (body: unknown, status = 200) =>
   Response.json(body, {
     status,
@@ -35,6 +26,15 @@ const uuid = z.string().uuid(),
     .trim()
     .toUpperCase()
     .regex(/^[A-F0-9]{12}$/);
+const answerFields = {
+  id: uuid,
+  index: z
+    .number()
+    .int()
+    .min(0)
+    .max(matchSize - 1),
+  given: z.number().finite().min(-1e9).max(1e9).nullable(),
+};
 const body = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("profile"),
@@ -52,15 +52,17 @@ const body = z.discriminatedUnion("action", [
     id: uuid,
     level: z.number().int().min(1).max(6),
   }),
+  z.object({ action: z.literal("answer"), ...answerFields }),
+  z.object({ action: z.literal("raceAnswer"), ...answerFields }),
+  z.object({ action: z.literal("ready"), id: uuid }),
+  z.object({ action: z.literal("cancelRace"), id: uuid }),
   z.object({
-    action: z.literal("answer"),
+    action: z.literal("createRace"),
     id: uuid,
-    index: z
-      .number()
-      .int()
-      .min(0)
-      .max(matchSize - 1),
-    given: z.number().finite().min(-1e9).max(1e9).nullable(),
+    code,
+    mode: z.enum(["live", "timed"]),
+    level: z.number().int().min(1).max(6),
+    seconds: z.union([z.literal(30), z.literal(60), z.literal(120)]),
   }),
 ]);
 export function arenaRoutes(
@@ -74,7 +76,7 @@ export function arenaRoutes(
       .bind(owner)
       .first<Player>();
   const selectMatches =
-    "SELECT d.*,p.name,p.code as \"peerCode\" FROM arena_duels d JOIN arena_players p ON p.owner=CASE WHEN d.creator=? THEN d.opponent ELSE d.creator END WHERE (d.creator=? OR d.opponent=?)";
+    'SELECT d.*,p.name,p.code as "peerCode" FROM arena_duels d JOIN arena_players p ON p.owner=CASE WHEN d.creator=? THEN d.opponent ELSE d.creator END WHERE (d.creator=? OR d.opponent=?)';
   const getMatch = (owner: string, id: string) =>
     db()
       .prepare(selectMatches + " AND d.id=?")
@@ -115,8 +117,12 @@ export function arenaRoutes(
   }
   async function GET(req: Request) {
     const owner = await verifiedOwner(req);
-    if (!owner) return json({ error: "Sign in to use the friends arena." }, 401);
-    const match = new URL(req.url).searchParams.get("match");
+    if (!owner)
+      return json({ error: "Sign in to use the friends arena." }, 401);
+    const params = new URL(req.url).searchParams;
+    const race = params.get("race");
+    if (race) return raceView(db(), owner, race);
+    const match = params.get("match");
     if (match) {
       const row = await getMatch(owner, match);
       return row
@@ -125,7 +131,7 @@ export function arenaRoutes(
     }
     const me = await profile(owner);
     if (!me) return json({ profile: null, friends: [], matches: [] });
-    const [relations, rounds] = await Promise.all([
+    const [relations, rounds, races] = await Promise.all([
       db()
         .prepare(
           "SELECT p.name,p.code,CASE WHEN f.status='accepted' THEN 'friend' WHEN f.sender=? THEN 'sent' ELSE 'received' END status FROM arena_friends f JOIN arena_players p ON p.owner=CASE WHEN f.low=? THEN f.high ELSE f.low END WHERE f.low=? OR f.high=? ORDER BY p.name",
@@ -136,22 +142,28 @@ export function arenaRoutes(
         .prepare(selectMatches + " ORDER BY d.created DESC,d.id DESC")
         .bind(owner, owner, owner)
         .all<Row>(),
+      listRaces(db(), owner),
     ]);
     return json({
       profile: { code: me.code, name: me.name },
       friends: relations.results,
-      matches: rounds.results.map((r) => summary(r, owner)),
+      matches: [...rounds.results.map((r) => summary(r, owner)), ...races].sort(
+        (a, b) => b.created - a.created,
+      ),
     });
   }
   async function POST(req: Request) {
     const owner = await verifiedOwner(req);
-    if (!owner) return json({ error: "Sign in to use the friends arena." }, 401);
+    if (!owner)
+      return json({ error: "Sign in to use the friends arena." }, 401);
     if (!req.headers.get("Content-Type")?.includes("application/json"))
       return json({ error: "Expected JSON." }, 415);
     const parsed = body.safeParse(await req.json().catch(() => null));
     if (!parsed.success)
       return json(
-        { error: "Check the player name, friend code or answer and try again." },
+        {
+          error: "Check the player name, friend code or answer and try again.",
+        },
         400,
       );
     const input = parsed.data;
@@ -171,6 +183,12 @@ export function arenaRoutes(
         .run();
       return json({ ok: true });
     }
+    if (
+      input.action === "ready" ||
+      input.action === "cancelRace" ||
+      input.action === "raceAnswer"
+    )
+      return raceAction(db(), owner, input);
     if (!(await profile(owner)))
       return json({ error: "Choose your player name first." }, 403);
     if (input.action === "answer") {
@@ -198,7 +216,11 @@ export function arenaRoutes(
       const entries = [...mine, item];
       const updated = db()
         .prepare(
-          "UPDATE arena_duels SET " + field + "=? WHERE id=? AND " + field + "=?",
+          "UPDATE arena_duels SET " +
+            field +
+            "=? WHERE id=? AND " +
+            field +
+            "=?",
         )
         .bind(JSON.stringify(entries), row.id, JSON.stringify(mine));
       const jobs = [updated];
@@ -239,8 +261,14 @@ export function arenaRoutes(
       }
       await db().batch(jobs);
       const latest = await getMatch(owner, row.id);
-      if (!latest || parts(latest, owner)[0][input.index]?.given !== input.given)
-        return json({ error: "Your match changed. Reopen it to continue." }, 409);
+      if (
+        !latest ||
+        parts(latest, owner)[0][input.index]?.given !== input.given
+      )
+        return json(
+          { error: "Your match changed. Reopen it to continue." },
+          409,
+        );
       return json(view(latest, owner));
     }
     const peer = await db()
@@ -252,6 +280,8 @@ export function arenaRoutes(
         { error: "Use another player’s 12-character friend code." },
         400,
       );
+    if (input.action === "createRace")
+      return createRace(db(), owner, peer.owner, input);
     const [low, high] = [owner, peer.owner].sort();
     if (input.action === "request") {
       await db()
@@ -280,7 +310,9 @@ export function arenaRoutes(
     }
     const r = await db()
       .prepare(
-        "INSERT INTO arena_duels(id,creator,opponent,level,seed,created) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM arena_friends WHERE low=? AND high=? AND status='accepted') AND NOT EXISTS(SELECT 1 FROM arena_duels WHERE ((creator=? AND opponent=?) OR (creator=? AND opponent=?)) AND (" + hasUnfinishedPlayer + ")) ON CONFLICT DO NOTHING",
+        "INSERT INTO arena_duels(id,creator,opponent,level,seed,created) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM arena_friends WHERE low=? AND high=? AND status='accepted') AND NOT EXISTS(SELECT 1 FROM arena_races WHERE id=?) AND NOT EXISTS(SELECT 1 FROM arena_duels WHERE ((creator=? AND opponent=?) OR (creator=? AND opponent=?)) AND (" +
+          hasUnfinishedPlayer +
+          ")) ON CONFLICT DO NOTHING",
       )
       .bind(
         input.id,
@@ -291,6 +323,7 @@ export function arenaRoutes(
         Date.now(),
         low,
         high,
+        input.id,
         owner,
         peer.owner,
         peer.owner,
