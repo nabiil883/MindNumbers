@@ -8,6 +8,22 @@ export type Friend = {
   name: string;
   status: "friend" | "received" | "sent";
 };
+export const raceSeconds = [30, 60, 120] as const;
+export type RaceMode = "live" | "timed";
+export type RaceMark = "correct" | "miss" | "skip";
+export type RaceClock = {
+  mode: RaceMode;
+  seconds: number;
+  now: number;
+  start: number | null;
+  ready: boolean;
+  peerReady: boolean;
+  done: boolean;
+  peerDone: boolean;
+  canCancel: boolean;
+  mineAt: number;
+  theirsAt: number | null;
+};
 export type MatchSummary = {
   id: string;
   name: string;
@@ -18,6 +34,7 @@ export type MatchSummary = {
   theirs: number;
   myScore: number;
   theirScore: number | null;
+  clock?: RaceClock;
 };
 export type ArenaState = {
   profile: { code: string; name: string } | null;
@@ -27,12 +44,24 @@ export type ArenaState = {
 export type MatchView = MatchSummary & {
   current: Problem | null;
   review: Entry[] | null;
+  activity?: {
+    mine: RaceMark[];
+    theirs: RaceMark[];
+    peerQuestion: Problem | null;
+    peerPoints: number;
+  };
 };
-export const outcome = (m: MatchSummary) =>
-  m.theirScore === null
-    ? "In play"
-    : m.myScore === m.theirScore
-      ? "Draw"
-      : m.myScore > m.theirScore
-        ? "You won"
-        : "Friend won";
+export function outcome(m: MatchSummary) {
+  if (m.theirScore === null) return "In play";
+  const difference = m.myScore - m.theirScore;
+  if (difference) return difference > 0 ? "You won" : "Friend won";
+  // Equal points go to the player who reached that score first on their clock.
+  if (
+    m.clock &&
+    m.myScore &&
+    m.clock.theirsAt !== null &&
+    m.clock.mineAt !== m.clock.theirsAt
+  )
+    return m.clock.mineAt < m.clock.theirsAt ? "You won" : "Friend won";
+  return "Draw";
+}
