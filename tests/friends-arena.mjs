@@ -171,6 +171,129 @@ try {
     (await call("", "/journal", { id: "bridge", field: "pick", value: 1 }))[0],
     401,
   );
+  const [alice, bob, other] = users;
+  const newRace = (mode, seconds = 30) => ({
+    action: "createRace",
+    id: crypto.randomUUID(),
+    code: b.profile.code,
+    level: 1,
+    mode,
+    seconds,
+  });
+  const read = (u, id) => ok(u, "/arena?race=" + id);
+  const ready = (u, id) => ok(u, "/arena", { action: "ready", id });
+  const submit = (u, id, index, given) =>
+    ok(u, "/arena", { action: "raceAnswer", id, index, given });
+  const live = newRace("live");
+  assert.equal((await call(other, "/arena", live))[0], 409);
+  assert.equal((await call(alice, "/arena", { ...live, seconds: 4 }))[0], 400);
+  const [invite, duplicate] = await Promise.all([
+    ok(alice, "/arena", live),
+    ok(alice, "/arena", newRace("live")),
+  ]);
+  assert.equal(invite.id, duplicate.id);
+  const id = invite.id;
+  assert.equal((await call(other, "/arena?race=" + id))[0], 404);
+  assert.equal((await call(other, "/arena", { action: "ready", id }))[0], 404);
+  assert.equal((await ready(alice, id)).clock.start, null);
+  assert.equal((await read(bob, id)).clock.peerReady, true);
+  const countdown = await ready(bob, id);
+  assert.equal(countdown.current, null);
+  assert.ok(countdown.clock.start > countdown.clock.now);
+  assert.equal((await ready(alice, id)).clock.start, countdown.clock.start);
+  assert.equal(
+    (
+      await call(alice, "/arena", {
+        action: "raceAnswer",
+        id,
+        index: 0,
+        given: 1,
+      })
+    )[0],
+    409,
+  );
+  assert.equal(
+    (await call(bob, "/arena", { action: "cancelRace", id }))[0],
+    409,
+  );
+  // Move the fixture clocks instead of sleeping through the countdown and deadline.
+  async function shift(id, offset) {
+    await db
+      .prepare(
+        "UPDATE arena_races SET first_start=first_start-?,second_start=second_start-? WHERE id=?",
+      )
+      .bind(offset, offset, id)
+      .run();
+  }
+  await shift(id, 6500);
+  const first = await read(alice, id);
+  assert.deepEqual(first.current, (await read(bob, id)).current);
+  const a1 = await submit(alice, id, 0, solve(first.current));
+  assert.equal((await submit(alice, id, 0, solve(first.current))).mine, 1);
+  const b1 = await read(bob, id);
+  assert.deepEqual(b1.activity.theirs, ["correct"]);
+  assert.deepEqual(b1.activity.peerQuestion, a1.current);
+  assert.equal(b1.activity.peerPoints, 1);
+  assert.equal(b1.review, null);
+  await submit(bob, id, 0, null);
+  assert.deepEqual((await read(alice, id)).activity.theirs, ["skip"]);
+  await shift(id, 31000);
+  const expired = await submit(alice, id, 1, solve(a1.current));
+  assert.equal(expired.mine, 1);
+  assert.equal(expired.current, null);
+  assert.equal(expired.theirScore, 0);
+  assert.equal(expired.myScore, 1);
+  assert.equal((await read(bob, id)).theirScore, 1);
+  for (const u of [alice, bob]) {
+    const saved = (await ok(u, "/practice")).sessions.filter(
+      (s) => s.id === id,
+    );
+    assert.equal(saved.length, 1);
+    assert.equal(saved[0].elapsed, 30000);
+    assert.equal(saved[0].entries.length, 1);
+    assert.ok(saved[0].entries[0].ms > 0);
+  }
+  const again = await ok(alice, "/arena", newRace("live", 120));
+  await ok(bob, "/arena", { action: "cancelRace", id: again.id });
+  assert.equal((await call(alice, "/arena?race=" + again.id))[0], 404);
+  const simultaneous = await ok(alice, "/arena", newRace("live", 60));
+  await Promise.all([
+    ready(alice, simultaneous.id),
+    ready(bob, simultaneous.id),
+  ]);
+  const starts = await Promise.all([
+    read(alice, simultaneous.id),
+    read(bob, simultaneous.id),
+  ]);
+  assert.ok(starts[0].clock.start);
+  assert.equal(starts[0].clock.start, starts[1].clock.start);
+  const timed = await ok(alice, "/arena", newRace("timed", 60));
+  await ready(alice, timed.id);
+  await shift(timed.id, 6500);
+  for (let i = 0; i < 8; i++) {
+    const m = await read(alice, timed.id);
+    await submit(alice, timed.id, i, solve(m.current));
+  }
+  const sealed = await read(bob, timed.id);
+  assert.equal(sealed.clock.start, null);
+  assert.equal(sealed.clock.peerDone, true);
+  assert.equal(sealed.theirScore, null);
+  assert.equal(sealed.activity, undefined);
+  assert.equal(sealed.review, null);
+  await ready(bob, timed.id);
+  await shift(timed.id, 9000);
+  for (let i = 0; i < 8; i++) {
+    const m = await read(bob, timed.id);
+    await submit(bob, timed.id, i, solve(m.current));
+  }
+  const final = await read(bob, timed.id);
+  assert.equal(final.theirScore, 8);
+  assert.equal(final.myScore, 8);
+  assert.equal(final.review.length, 8);
+  assert.ok(final.clock.mineAt > final.clock.theirsAt);
+  console.log(
+    "Passed shared starts, live updates, deadlines, retries, cancellation, separate timed turns, sealed scores and timed history.",
+  );
   console.log(
     "Passed two-player requests, acceptance, duplicate submissions, identical Expert questions, private scores, win, draw, rematch, isolated histories, and saved lesson notes.",
   );
