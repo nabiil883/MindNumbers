@@ -80,3 +80,27 @@ export const lessonJournal = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.owner, t.lesson] })],
 );
+
+export const races = sqliteTable(
+  "arena_races",
+  {
+    id: text("id").primaryKey(),
+    creator: text("creator").notNull(),
+    opponent: text("opponent").notNull(),
+    mode: text("mode").notNull(),
+    level: integer("level").notNull(),
+    seconds: integer("seconds").notNull(),
+    seed: text("seed").notNull(),
+    created: integer("created").notNull(),
+    active: text("active").unique(),
+    recorded: integer("recorded").notNull().default(0),
+    first_start: integer("first_start"),
+    second_start: integer("second_start"),
+    first: text("first").notNull().default("[]"),
+    second: text("second").notNull().default("[]"),
+  },
+  (t) => [
+    index("races_by_creator").on(t.creator, t.created),
+    index("races_by_opponent").on(t.opponent, t.created),
+  ],
+);
