@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { listRaces } from "../lib/arena-races.ts";
 import { arenaRoutes } from "../lib/arena-service.ts";
 import { validSession } from "../lib/validate-session.ts";
 import materials from "../lib/deep-material.json" with { type: "json" };
@@ -42,6 +43,7 @@ export async function accountApi(req, sql, owner) {
     if (read) {
       const offset = Number(url.searchParams.get("offset") || 0);
       if (!Number.isSafeInteger(offset) || offset < 0) return result({error:"Invalid page."},400);
+      if (offset === 0) await listRaces(arenaDatabase(sql), owner, true);
       const rows = await sql.unsafe("SELECT data FROM practice_sessions WHERE owner=$1 ORDER BY finished DESC,id DESC LIMIT 100 OFFSET $2",[owner,offset]);
       return result({sessions:rows.map(r=>JSON.parse(r.data)),next:rows.length===100?offset+100:null});
     }
