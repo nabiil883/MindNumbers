@@ -111,7 +111,11 @@ export function promotionEvidence(history: Session[], level: number) {
         s.cfg.level === level &&
         s.cfg.scale === 2 &&
         s.complete &&
-        (s.mode === "custom" || s.mode === "daily" || s.mode === "sprint") &&
+        (s.mode === "custom" ||
+          s.mode === "daily" ||
+          s.mode === "sprint" ||
+          (s.mode === "tutor" &&
+            s.entries.every((e) => (e.level ?? level) >= level))) &&
         s.entries.length >= 5 &&
         new Set(s.entries.map((e) => e.q.op)).size >= 2,
     )

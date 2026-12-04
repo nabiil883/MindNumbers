@@ -20,6 +20,7 @@ export const validSession = z
       "daily",
       "custom",
       "focus",
+      "tutor",
       "sprint",
       "review",
       "coach",
@@ -56,6 +57,16 @@ export const validSession = z
         message: "Invalid match practice round.",
       });
     }
+    if (
+      round.mode === "tutor" &&
+      (round.cfg.count !== 8 ||
+        round.entries.length > 8 ||
+        (round.complete && round.entries.length !== 8) ||
+        round.entries.some(
+          (e) => !e.level || Math.abs(e.level - round.cfg.level) > 1,
+        ))
+    )
+      ctx.addIssue({ code: "custom", message: "Invalid adaptive round." });
     if (round.mode !== "placement") return;
     const checked: Entry[] = [];
     for (const item of round.entries) {
