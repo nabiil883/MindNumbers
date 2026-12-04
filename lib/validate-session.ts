@@ -24,6 +24,7 @@ export const validSession = z
       "custom",
       "focus",
       "tutor",
+      "visual",
       "guided",
       "reason",
       "sprint",
@@ -40,6 +41,19 @@ export const validSession = z
       scale: z.literal(2).optional(),
       lessonId: z.string().max(40).optional(),
       focus: problem.optional(),
+      visual: z
+        .object({
+          demo: z.number().int().min(0).max(4),
+          practice: problem,
+          choice: problem,
+          slot: z.number().int().min(0).max(1),
+          foil: z.number().int().min(0).max(1),
+          selected: z.number().int().min(0).max(1),
+          given: z.number().finite().min(-1e9).max(1e9).nullable(),
+          hint: z.boolean(),
+          note: z.string().max(500),
+        })
+        .optional(),
       guided: z
         .object({
           skill: z.string().max(40),
@@ -102,6 +116,26 @@ export const validSession = z
         ))
     )
       ctx.addIssue({ code: "custom", message: "Invalid adaptive round." });
+    if (round.mode === "visual" || round.cfg.visual) {
+      const l = lessonById(round.cfg.lessonId),
+        v = round.cfg.visual,
+        e = round.entries[0];
+      if (
+        round.mode !== "visual" ||
+        !l ||
+        !v ||
+        !e ||
+        !round.complete ||
+        round.cfg.count !== 1 ||
+        round.entries.length !== 1 ||
+        round.cfg.level !== l.level ||
+        e.level !== l.level ||
+        round.cfg.ops.length !== 1 ||
+        round.cfg.ops[0] !== l.op ||
+        [v.practice, v.choice, e.q].some((q) => q.op !== l.op || !supported(q))
+      )
+        ctx.addIssue({ code: "custom", message: "Invalid visual lesson." });
+    }
     if (round.mode === "guided" || round.cfg.guided) {
       const g = round.cfg.guided,
         e = round.entries[0],

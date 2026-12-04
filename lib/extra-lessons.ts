@@ -16,7 +16,7 @@ export const extraLessons: Lesson[] = [
     explain: "How could doubling the larger number give the same answer?",
     example: q("add", 7, 8),
     make: (i) => {
-      let a = i(2, 8);
+      const a = i(2, 8);
       return q("add", a, a + i(1, 2));
     },
     work: ({ a, b }) => ({
@@ -47,7 +47,7 @@ export const extraLessons: Lesson[] = [
       return q("sub", 10 * Math.ceil(b / 10) + 10 + i(1, 9), b);
     },
     work: ({ a, b }) => {
-      const m = 10 * Math.ceil(b / 10);
+      const m = 10 * Math.floor(b / 10) + 10;
       return {
         hint: "Start at " + b + " and jump to " + m + ".",
         steps: [
@@ -122,7 +122,7 @@ export const extraLessons: Lesson[] = [
       return q("mul", m - d, m + d);
     },
     work: ({ a, b }) => {
-      let m = (a + b) / 2,
+      const m = (a + b) / 2,
         d = b - m;
       return {
         hint: "What number lies halfway between the factors?",
