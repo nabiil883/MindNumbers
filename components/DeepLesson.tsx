@@ -12,6 +12,8 @@ import { books, lessonBrief, type Lesson } from "../lib/curriculum";
 import { studyLinks } from "../lib/study-links";
 import { readLocal, setLocal, scopedFetch } from "../lib/local-practice";
 import { CoachLink, Copy } from "./Widgets";
+import { examples, ideas, story } from "../lib/visual-lessons";
+import { prompt } from "../lib/maths";
 type Note = { pick: number | null; note: string };
 export function LessonSources({ lesson }: { lesson: Lesson }) {
   const book = books[lesson.book];
@@ -55,6 +57,9 @@ export function DeepLesson({
   guest: boolean;
   start: (count: number) => void;
 }) {
+  const [example, choose] = useState(0);
+  const choices = examples(l),
+    comparison = story(l.id, choices[example]);
   const d = material[l.id as keyof typeof material];
   const id = l.id,
     key = "journal:" + id;
@@ -147,6 +152,84 @@ export function DeepLesson({
             <h3>When the numbers change</h3>
             <p>{d.contrast}</p>
           </section>
+          <section className="panel content vl-compare">
+            <h2>Compare two methods</h2>
+            <p>
+              {ideas[l.id].notice} Try solving the same problem both ways. Which
+              method leaves you with fewer numbers to remember?
+            </p>
+            <label>
+              Compare methods for{" "}
+              <select value={example} onChange={(e) => choose(+e.target.value)}>
+                {choices.map((q, i) => (
+                  <option key={i} value={i}>
+                    {prompt(q)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div key={example}>
+              <details className="vl-details">
+                <summary>Work through {l.title.toLowerCase()}</summary>
+                {comparison.steps.map((b) => (
+                  <div key={b.heading}>
+                    <h3>{b.heading}</h3>
+                    <strong>{b.line}</strong>
+                    <p>{b.body}</p>
+                  </div>
+                ))}
+              </details>
+              <details className="vl-details">
+                <summary>See another route</summary>
+                <p>{comparison.other}</p>
+              </details>
+            </div>
+            <p className="vl-note">
+              <b>Explain it aloud</b>
+              <br />
+              {ideas[l.id].explain}
+            </p>
+          </section>
+          {(l.id === "bridge" || l.id === "divide") && (
+            <section className="panel content">
+              <h2>Can you move two across?</h2>
+              <p>
+                Try the same change in two calculations. In each one, replace 28
+                with 30 and 7 with 5. Which answer stays the same?
+              </p>
+              <p className="vl-equation">28 + 7 &nbsp; and &nbsp; 28 ÷ 7</p>
+              <details className="vl-details">
+                <summary>Check your reasoning</summary>
+                <h3>Addition keeps the total</h3>
+                <p>
+                  28 + 7 = 30 + 5 = 35. Imagine two piles of counters. You moved
+                  two counters between piles. You still own all 35.
+                </p>
+                <h3>Division counts equal groups</h3>
+                <p>
+                  28 ÷ 7 asks how many groups of seven fit into 28. Four fit
+                  because 4 × 7 = 28. Changing to 30 ÷ 5 gives six groups. Both
+                  the amount and the size of each group have changed.
+                </p>
+                <p>
+                  To keep the group count, scale both numbers by the same
+                  factor. Double the size of every group and double the total.
+                  Now 56 ÷ 14 still gives four groups.
+                </p>
+                <p>
+                  <b>Try it aloud.</b> How could you simplify 48 ÷ 12 without
+                  changing the answer?
+                </p>
+                <details>
+                  <summary>See one solution</summary>
+                  <p>
+                    Halve both numbers to get 24 ÷ 6 = 4. Check it in the
+                    original calculation. Four groups of twelve make 48.
+                  </p>
+                </details>
+              </details>
+            </section>
+          )}
           <section className="panel content concept">
             <h2>Test your reasoning</h2>
             <p>{d.question}</p>
@@ -205,8 +288,8 @@ export function DeepLesson({
             <MessagesSquare size={26} />
             <h2>Study it with ChatGPT</h2>
             <p>
-              Bring this lesson, your explanation and its resources into Study mode.
-              Your tutor will guide you through one question at a time.
+              Bring this lesson, your explanation and its resources into Study
+              mode. Your tutor will guide you through one question at a time.
             </p>
             <CoachLink label="Start deep tutorial" text={coach} />
             <details className="copy-fallback">

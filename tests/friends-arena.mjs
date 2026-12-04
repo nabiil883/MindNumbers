@@ -427,3 +427,4 @@ console.log(
 await import("./adaptive-tutor.mjs");
 await import("./reasoning.mjs");
 await import("./guided.mjs");
+await import("./visual-lessons.mjs");

@@ -73,7 +73,6 @@ import {
   lessons,
   lessonById,
   readingBrief,
-  lessonDeck,
   lessonMethod,
   application,
   type Lesson,
@@ -142,6 +141,8 @@ import {
 } from "../components/Guided";
 import { begin, type Draft } from "../lib/guide";
 import { supported } from "../lib/guide-maths";
+import { VisualResult } from "../components/VisualLesson";
+import { freshSet, marks as visualMarks } from "../lib/lesson-check";
 import { Arena } from "../components/Arena";
 import { Journey } from "../components/Journey";
 import { accountFetch } from "../lib/request-account";
@@ -889,7 +890,7 @@ function Home({ user }: { user: Viewer | null }) {
     />
   );
   function practiseLesson(l: Lesson, count = 5) {
-    const questions = lessonDeck(l, count, id());
+    const questions = freshSet(l, count, id(), data);
     run(
       "lesson",
       {
@@ -971,6 +972,19 @@ function Home({ user }: { user: Viewer | null }) {
     );
   }, [result, data, level, planTime, timeline, readingLesson]);
   const resultPlan = studyPlan;
+  const nextTechnique =
+    result?.mode === "lesson" &&
+    result.complete &&
+    result.entries.length >= 5 &&
+    result.entries.filter((e) => right(e) && !e.hinted).length >=
+      result.entries.length * 0.8
+      ? lessons
+          .filter(
+            (l) => l.id !== result.cfg.lessonId && l.level >= result.cfg.level,
+          )
+          .sort((a, b) => a.level - b.level)
+          .find((l) => !lessonState(l, data, now).completed)
+      : undefined;
   function resultMethod(q: Problem) {
     const l = lessonById(result?.cfg.lessonId);
     return l ? lessonMethod(l, q) : method(q);
@@ -1195,6 +1209,11 @@ function Home({ user }: { user: Viewer | null }) {
         )}
         {view === "lesson" && (
           <LessonPage
+            finish={(s) => {
+              persist(s);
+              openResult(s);
+            }}
+            openResult={openResult}
             guide={() => startGuide({ lesson: selected })}
             reason={() => openReason(selected)}
             key={selected.id}
@@ -1640,6 +1659,30 @@ function Home({ user }: { user: Viewer | null }) {
             />
           )}
         {view === "results" &&
+          result?.mode === "visual" &&
+          result.cfg.visual &&
+          (() => {
+            const l = lessonById(result.cfg.lessonId)!,
+              score = visualMarks(l, result);
+            return (
+              <VisualResult
+                s={result}
+                open={() => openLesson(l)}
+                home={() => navigate("learn")}
+                practice={() => practiseLesson(l)}
+                reason={() => openReason(l)}
+                guide={() =>
+                  startGuide({
+                    lesson: l,
+                    q: score[0]
+                      ? result.entries[0].q
+                      : result.cfg.visual!.practice,
+                  })
+                }
+              />
+            );
+          })()}
+        {view === "results" &&
           result?.mode === "guided" &&
           result.cfg.guided && (
             <GuideResult
@@ -1653,6 +1696,7 @@ function Home({ user }: { user: Viewer | null }) {
           )}
         {view === "results" &&
           result &&
+          result.mode !== "visual" &&
           result.mode !== "guided" &&
           result.mode !== "reason" && (
             <div className="narrow">
@@ -1780,6 +1824,17 @@ function Home({ user }: { user: Viewer | null }) {
                   >
                     Reopen lesson <BookOpen size={15} />
                   </button>
+                  {nextTechnique && (
+                    <p>
+                      <button
+                        className="btn blue"
+                        onClick={() => openLesson(nextTechnique)}
+                      >
+                        Next lesson · {nextTechnique.title}{" "}
+                        <ArrowRight size={16} />
+                      </button>
+                    </p>
+                  )}
                   <button
                     className="btn light"
                     onClick={() => openReason(lessonById(result.cfg.lessonId)!)}
