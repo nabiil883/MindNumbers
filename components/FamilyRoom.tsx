@@ -5,12 +5,11 @@ import {
   Plus,
   Star,
   Users,
-  Rocket,
   Flag,
   Check,
   Trophy,
-  ArrowRight,
-  Share2,
+  Link2,
+  Settings2,
 } from "lucide-react";
 import { arenaApi, ArenaError } from "../lib/arena-client";
 import {
@@ -22,6 +21,7 @@ import {
   modes,
   type FamilyView,
   type Card,
+  type Access,
   type Settings,
   type Seat,
 } from "../lib/family";
@@ -35,7 +35,12 @@ import {
 } from "../lib/maths";
 import type { Friend } from "../lib/arena-model";
 import type { PracticeActions } from "./MatchPractice";
-import { Copy } from "./Widgets";
+import {
+  AccessPicker,
+  displayPlayer,
+  InvitePanel,
+  NameForm,
+} from "./InviteTools";
 
 function useTime(server: number, active: boolean) {
   const [time, set] = useState(server);
@@ -185,45 +190,15 @@ function Level({
     </label>
   );
 }
-export function FamilyLobby({
-  friends,
+export function RoomCards({
   cards,
   open,
-  level,
+  finished = false,
 }: {
-  friends: Friend[];
   cards: Card[];
   open: (id: string) => void;
-  level: number;
+  finished?: boolean;
 }) {
-  const [show, setShow] = useState(false),
-    [team, setTeam] = useState(true),
-    [mode, setMode] = useState<Settings["mode"]>("live"),
-    [seconds, setSeconds] = useState(120),
-    [chosen, setLevel] = useState(level),
-    [codes, select] = useState<string[]>([]),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  async function create() {
-    setBusy(true);
-    setError("");
-    try {
-      const r = await arenaApi<{ id: string }>("", {
-        action: "familyCreate",
-        team,
-        mode,
-        seconds,
-        level: chosen,
-        codes,
-      });
-      setShow(false);
-      open(r.id);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
   const rooms = (finished: boolean) =>
     cards
       .filter((c) => (c.phase === "finished") === finished)
@@ -231,7 +206,8 @@ export function FamilyLobby({
         <div className="fam-card" key={c.id}>
           <div>
             <b>
-              {c.team ? "Star Safari" : "Family race"} · {c.count} players
+              {c.team ? "Star Safari" : "Family race"} · {c.count}{" "}
+              {c.count === 1 ? "player" : "players"}
             </b>
             <small>
               {modes[c.mode]} ·{" "}
@@ -241,7 +217,12 @@ export function FamilyLobby({
                 hour: "2-digit",
                 minute: "2-digit",
               })}{" "}
-              {c.host ? "· Hosting" : ""}
+              {c.host ? "· Hosting" : ""} ·{" "}
+              {c.phase === "lobby"
+                ? "Waiting"
+                : c.phase === "playing"
+                  ? "In play"
+                  : "Finished"}
             </small>
             {c.phase === "lobby" && (
               <InviteClock
@@ -263,133 +244,191 @@ export function FamilyLobby({
           </button>
         </div>
       ));
+  return <>{rooms(finished)}</>;
+}
+export function FamilyLobby({
+  friends,
+  open,
+  level,
+}: {
+  friends: Friend[];
+
+  open: (id: string) => void;
+  level: number;
+}) {
+  const [show, setShow] = useState(false),
+    [access, setAccess] = useState<Access>("instant"),
+    [team, setTeam] = useState(true),
+    [mode, setMode] = useState<Settings["mode"]>("live"),
+    [seconds, setSeconds] = useState(120),
+    [chosen, setLevel] = useState(level),
+    [codes, select] = useState<string[]>([]),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  async function create() {
+    setBusy(true);
+    setError("");
+    try {
+      const r = await arenaApi<{ id: string }>("", {
+        action: "familyCreate",
+        access,
+        team,
+        mode,
+        seconds,
+        level: chosen,
+        codes,
+      });
+      setShow(false);
+      open(r.id);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <section className="fam-entry">
       <div className="safari-banner">
         <div>
           <span className="fam-kicker">
-            <Users size={16} /> Family play · 2–11 players
+            <Users size={16} />
+            2–11 players · No sign-up for guests
           </span>
-          <h2>Bring the whole family</h2>
-          <p>
-            Collect stars together or race for first place. Children can join
-            with a private link.
-          </p>
-          <button
-            className="btn"
-            aria-expanded={show}
-            onClick={() => setShow(!show)}
-          >
-            {show ? "Close setup" : "Create family room"}{" "}
-            <ArrowRight size={16} />
-          </button>
+          <h2>Invite by link</h2>
+          <p>Share one link. Everyone picks a nickname.</p>
         </div>
         <Safari />
       </div>
-      {show && (
-        <div className="fam-setup">
-          <h2>Set up your game</h2>
-          <div className="fam-pick" role="group" aria-label="Game style">
-            <button aria-pressed={team} onClick={() => setTeam(true)}>
-              <Star /> Star Safari
-              <small>
-                Work together. Each player chooses their own difficulty.
-              </small>
-            </button>
-            <button aria-pressed={!team} onClick={() => setTeam(false)}>
-              <Trophy /> Family race
-              <small>
-                Same eight questions for everyone. Most correct wins.
-              </small>
-            </button>
+      <div className="link-setup">
+        <div className="link-summary">
+          <div>
+            <b>{team ? "Star Safari" : "Family race"}</b>
+            <small>
+              {modes[mode]} ·{" "}
+              {mode === "classic" ? "No race clock" : seconds + " seconds"} ·{" "}
+              {team ? "Team play" : difficulty[chosen + 1]}
+            </small>
           </div>
-          <label className="fam-field">
-            When to play
-            <select
-              value={mode}
-              onChange={(e) => setMode(e.target.value as Settings["mode"])}
-            >
-              {Object.entries(modes).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p>
-            {mode === "live"
-              ? "Everyone starts together. The host can extend the 15-minute invitation."
-              : mode === "timed"
-                ? "Open the game together or take separate timed turns over seven days."
-                : "No race clock. Take up to seven days to finish. Great for a first game."}
-          </p>
-          <div className="fam-fields">
-            <Level
-              value={chosen}
-              change={setLevel}
-              label={team ? "Starting level for everyone" : "Race difficulty"}
-            />
-            {mode !== "classic" && (
-              <label className="fam-field">
-                Time to play
-                <select
-                  value={seconds}
-                  onChange={(e) => setSeconds(+e.target.value)}
-                >
-                  {[30, 60, 120, 180].map((n) => (
-                    <option key={n} value={n}>
-                      {n} seconds
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-          </div>
-          <p>
-            Little stars and Explorers use counting pictures and three big
-            answer buttons. These scores stay in family results. Signed-in
-            players at Foundations through Expert also get their typed-answer
-            rounds in personal practice history.
-          </p>
-          <h3>Invite friends · {codes.length} of 10</h3>
-          {friends
-            .filter((f) => f.status === "friend")
-            .map((f) => (
-              <label key={f.code} className="fam-check">
-                <input
-                  type="checkbox"
-                  checked={codes.includes(f.code)}
-                  disabled={!codes.includes(f.code) && codes.length >= 10}
-                  onChange={(e) =>
-                    select(
-                      e.target.checked
-                        ? [...codes, f.code]
-                        : codes.filter((c) => c !== f.code),
-                    )
-                  }
-                />
-                {f.name}
-              </label>
-            ))}
-          <p>
-            Selected friends get an invitation in their Arena. You can also
-            leave places free and share a private guest link from the lobby. Use
-            one device per player.
-          </p>
-          {error && <p role="alert">{error}</p>}
-          <button className="btn blue" disabled={busy} onClick={create}>
-            <Rocket size={18} />
-            Open family lobby
+          <button
+            className="btn light"
+            aria-expanded={show}
+            onClick={() => setShow(!show)}
+          >
+            <Settings2 size={17} />
+            {show ? "Hide settings" : "Game settings"}
           </button>
         </div>
-      )}
-      {rooms(false)}
-      {cards.some((c) => c.phase === "finished") && (
-        <details className="fam-history">
-          <summary>Family results · last 30 days</summary>
-          {rooms(true)}
-        </details>
-      )}
+        {show && (
+          <div className="fam-setup">
+            <div className="fam-pick" role="group" aria-label="Game style">
+              <button aria-pressed={team} onClick={() => setTeam(true)}>
+                <Star /> Star Safari
+                <small>
+                  Work together. Each player chooses their own difficulty.
+                </small>
+              </button>
+              <button aria-pressed={!team} onClick={() => setTeam(false)}>
+                <Trophy /> Family race
+                <small>
+                  Same eight questions for everyone. Most correct wins.
+                </small>
+              </button>
+            </div>
+            <label className="fam-field">
+              When to play
+              <select
+                value={mode}
+                onChange={(e) => setMode(e.target.value as Settings["mode"])}
+              >
+                {Object.entries(modes).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p>
+              {mode === "live"
+                ? "Everyone starts together. The host can extend the 15-minute invitation."
+                : mode === "timed"
+                  ? "Open the game together or take separate timed turns over seven days."
+                  : "No race clock. Take up to seven days to finish. Great for a first game."}
+            </p>
+            <div className="fam-fields">
+              <Level
+                value={chosen}
+                change={setLevel}
+                label={team ? "Starting level for everyone" : "Race difficulty"}
+              />
+              {mode !== "classic" && (
+                <label className="fam-field">
+                  Time to play
+                  <select
+                    value={seconds}
+                    onChange={(e) => setSeconds(+e.target.value)}
+                  >
+                    {[30, 60, 120, 180].map((n) => (
+                      <option key={n} value={n}>
+                        {n} seconds
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+            <p>
+              Little stars and Explorers use counting pictures and three big
+              answer buttons. These scores stay in family results. Signed-in
+              players at Foundations through Expert also get their typed-answer
+              rounds in personal practice history.
+            </p>
+            {friends.some((f) => f.status === "friend") && (
+              <>
+                <h3>Also invite saved friends · {codes.length} of 10</h3>
+                <p>
+                  Optional. Selected friends get a place in their Arena. Leave
+                  spaces for guests joining by link.
+                </p>
+              </>
+            )}
+            {friends
+              .filter((f) => f.status === "friend")
+              .map((f) => (
+                <label key={f.code} className="fam-check">
+                  <input
+                    type="checkbox"
+                    checked={codes.includes(f.code)}
+                    disabled={!codes.includes(f.code) && codes.length >= 10}
+                    onChange={(e) =>
+                      select(
+                        e.target.checked
+                          ? [...codes, f.code]
+                          : codes.filter((c) => c !== f.code),
+                      )
+                    }
+                  />
+                  {f.name}
+                </label>
+              ))}
+          </div>
+        )}
+        {codes.length > 0 && (
+          <small>
+            {codes.length} saved {codes.length === 1 ? "friend" : "friends"}{" "}
+            selected · {10 - codes.length} guest places left
+          </small>
+        )}
+        <AccessPicker value={access} onChange={setAccess} setup />
+        {error && <p role="alert">{error}</p>}
+        <button className="btn blue" disabled={busy} onClick={create}>
+          <Link2 size={19} />
+          {busy ? "Creating room…" : "Create invite link"}
+        </button>
+        <small>
+          You’ll get a link and QR code to share. The game waits for you to
+          start it.
+        </small>
+      </div>
     </section>
   );
 }
@@ -539,8 +578,12 @@ function Scores({ v }: { v: FamilyView }) {
           <div>
             <b>
               {p.rank ? "#" + p.rank + " " : ""}
-              {animals[p.animal]}{" "}
-              {p.id === v.me ? "· You" : p.name ? "· " + p.name : ""}
+              {displayPlayer(p)}{" "}
+              {p.id === v.me
+                ? "· You"
+                : p.name && !p.nickname
+                  ? "· " + p.name
+                  : ""}
             </b>
             <strong>
               {p.score === null ? p.count + "/8" : p.score + " ⭐"}
@@ -682,7 +725,6 @@ export function FamilyRoom({
     [closed, close] = useState(false),
     [busy, setBusy] = useState(false),
     [typed, type] = useState(""),
-    [shared, shareNote] = useState(""),
     [counting, showDots] = useState(true);
   const latest = useRef<FamilyView | null>(null),
     version = useRef(0),
@@ -748,7 +790,7 @@ export function FamilyRoom({
     };
   }, [poll, closed, final]);
   async function send(a: string, extra: object = {}) {
-    if (writing.current) return;
+    if (writing.current) return false;
     writing.current = true;
     version.current++;
     setBusy(true);
@@ -761,11 +803,14 @@ export function FamilyRoom({
           close(true);
           err("You’ve left the lobby.");
         }
-        return;
+        return true;
       }
       apply(r);
+      return true;
     } catch (e) {
       err(e instanceof Error ? e.message : "Please try again.");
+      window.scrollTo(0, 0);
+      return false;
     } finally {
       writing.current = false;
       setBusy(false);
@@ -816,6 +861,11 @@ export function FamilyRoom({
       <div className="narrow">
         {top}
         {!closed && !offline && <p>Opening the family room…</p>}
+        {closed && !guest && (
+          <a className="btn light" href={"#arena/family/" + id + "/guest"}>
+            Try joining as a guest
+          </a>
+        )}
       </div>
     );
   const lobby = v.phase === "lobby",
@@ -854,9 +904,7 @@ export function FamilyRoom({
         {heading}
         {clock}
         <section className="panel content fam-stack">
-          <h2>
-            {me ? animals[me.animal] + " is waiting" : "Join the family game"}
-          </h2>
+          <h2>{me ? displayPlayer(me) + " is waiting" : "Join this game"}</h2>
           {me ? (
             <>
               <p>
@@ -877,26 +925,29 @@ export function FamilyRoom({
           ) : (
             <>
               <p>
-                Play with a grown-up you know. You get an animal nickname. You
-                won’t need to enter a name, email or age.
-              </p>
-              <p>
-                People in this room can see your animal, progress and score.
-                Your answers stay in the game for review. Played rooms are
-                available for 30 days. Reopen this link in the same browser to
-                return.
+                No account needed.{" "}
+                {v.access === "approval"
+                  ? "The host will check your badge before letting you in."
+                  : "Join the lobby and choose your animal."}
               </p>
               {v.canJoin ? (
-                <button
-                  className="btn blue"
-                  disabled={busy}
-                  onClick={() => send("familyJoin")}
-                >
-                  Ask to join
-                </button>
+                <NameForm
+                  busy={busy}
+                  instant={v.access === "instant"}
+                  submit={(nickname) => send("familyJoin", { nickname })}
+                />
               ) : (
-                <p>This room is full.</p>
+                <p>
+                  {v.access === "closed"
+                    ? "The host has paused guest entry. Ask them to reopen it."
+                    : "This room is full."}
+                </p>
               )}
+              <small>
+                Only join games with people you know. Other players see your
+                game name, progress and score. Reopen this link in the same
+                browser to return. Played rooms are available for 30 days.
+              </small>
             </>
           )}
         </section>
@@ -915,19 +966,6 @@ export function FamilyRoom({
           : "Good try. We’ll revisit that one afterwards."}
     </p>
   );
-  const share = async () => {
-    try {
-      await navigator.share({
-        title: "NumberSense family game",
-        text: "Join my private family game",
-        url,
-      });
-      shareNote("");
-    } catch (e) {
-      if (!(e instanceof Error) || e.name !== "AbortError")
-        shareNote("Use Copy guest link instead.");
-    }
-  };
   return (
     <div className="fam-room">
       {top}
@@ -936,27 +974,32 @@ export function FamilyRoom({
       {lobby ? (
         <>
           {v.host && (
-            <section className="panel content fam-stack">
-              <h2>Invite your family</h2>
-              <p>
-                Invited friends can open their Arena. For children and other
-                guests, share this private link with people you know. Check each
-                guest’s four-character badge before letting them in.
-              </p>
-              <div className="actions">
-                <Copy value={url} label="Copy guest link" />
-                {typeof navigator.share === "function" && (
-                  <button className="btn light" onClick={share}>
-                    <Share2 size={16} />
-                    Share
-                  </button>
-                )}
-              </div>
-              {shared && <p>{shared}</p>}
-            </section>
+            <InvitePanel
+              url={url}
+              access={v.access}
+              busy={busy}
+              change={(access) => send("familyAccess", { access })}
+            />
+          )}
+          {v.host && v.players.some((x) => x.pending) && (
+            <button
+              className="btn light"
+              onClick={() =>
+                document.getElementById("room-roster")?.scrollIntoView()
+              }
+            >
+              {v.players.filter((x) => x.pending).length} waiting for approval ·
+              Review guests
+            </button>
           )}
           <section className="panel content fam-stack">
-            <h2>You’re {animals[me.animal]}</h2>
+            <h2>You’re {displayPlayer(me)}</h2>
+            <NameForm
+              key={me.nickname}
+              seat={me}
+              busy={busy}
+              submit={(nickname) => send("familyNickname", { nickname })}
+            />
             {v.team && (
               <p>
                 Choose numbers that suit you. Each correct answer adds a star to
@@ -971,7 +1014,7 @@ export function FamilyRoom({
                 : "The host opens the game once everyone has a place. You then have seven days to play."}
             </p>
           </section>
-          <section className="panel content fam-stack">
+          <section id="room-roster" className="panel content fam-stack">
             <h2>
               {v.count} of {capacity} places taken
             </h2>
@@ -979,7 +1022,7 @@ export function FamilyRoom({
               <div className="fam-player" key={x.id}>
                 <div>
                   <b>
-                    {animals[x.animal]}{" "}
+                    {displayPlayer(x)}{" "}
                     {x.id === me.id ? "· You" : x.name ? "· " + x.name : ""}
                   </b>
                   <small>
@@ -1072,7 +1115,7 @@ export function FamilyRoom({
                     : "Race complete!"}
               </h2>
               <b>
-                {animals[me.animal]} · {me.score} of 8 stars
+                {displayPlayer(me)} · {me.score} of 8 stars
               </b>
               <p>
                 {me.score === 8
@@ -1091,7 +1134,7 @@ export function FamilyRoom({
             <section className="panel content fam-stack fam-game">
               <div className="fam-hud">
                 <b>
-                  {animals[me.animal]} · {me.score} ⭐
+                  {displayPlayer(me)} · {me.score} ⭐
                 </b>
                 {!v.mineDone && !!v.start && !relaxed && before <= 0 && (
                   <strong role="timer">{clockText(v.end - now)}</strong>
