@@ -148,6 +148,9 @@ import { Journey } from "../components/Journey";
 import { accountFetch } from "../lib/request-account";
 import type { Viewer } from "../lib/identity";
 import { MemoryCard, MemoryLab, MemoryResult } from "../components/MemoryLab";
+import { HelpShell, QuestionHelp } from "../components/QuestionHelp";
+import { questionBrief, coachingPlan } from "../lib/coaching";
+type ReturnPoint = { hash: string; label: string };
 type View =
   | "memory"
   | "guide"
@@ -165,6 +168,8 @@ type View =
   | "results"
   | "worksheet";
 type Active = {
+  input?: string;
+  parent?: Active;
   id: string;
   mode: Mode;
   cfg: Config;
@@ -336,13 +341,21 @@ function Home({ user }: { user: Viewer | null }) {
     [presetName, setPresetName] = useState(""),
     [worksheet, setWorksheet] = useState<Problem[]>(initial.sheet?.qs ?? []),
     [sheetBack, setSheetBack] = useState<View>(initial.sheet?.back ?? "setup");
-  const [value, setValue] = useState(""),
+  const [returnPoint, remember] = useState<ReturnPoint | null>(() =>
+    readLocal("help-return", null),
+  );
+  const [resumeMix, setResumeMix] = useState(false);
+  function rememberReturn(point: ReturnPoint | null) {
+    remember(point);
+    setLocal("help-return", point);
+  }
+  const [value, setValue] = useState(active?.input ?? ""),
     [error, setError] = useState(""),
     [sync, setSync] = useState(user ? "" : "Guest · saved on this device"),
     [endAsk, setEndAsk] = useState(false);
   const answerField = useRef<HTMLInputElement>(null),
     nextField = useRef<HTMLButtonElement>(null),
-    finishing = useRef(false);
+    finishing = useRef("");
   const navigate = (
     v: View,
     lesson?: Lesson,
@@ -350,6 +363,7 @@ function Home({ user }: { user: Viewer | null }) {
     guideId?: string,
   ) => {
     setPendingStart(null);
+    setResumeMix(false);
     if (lesson) setSelected(lesson);
     if (active && view === "round" && v !== "round" && !active.graded)
       setActive((a) => (a ? { ...a, interrupted: true } : a));
@@ -443,8 +457,8 @@ function Home({ user }: { user: Viewer | null }) {
     };
   }, [refresh]);
   useEffect(() => {
-    setLocal("active", active);
-  }, [active]);
+    setLocal("active", active ? { ...active, input: value } : null);
+  }, [active, value]);
   useEffect(() => {
     const t = setInterval(
       () => setNow(Date.now()),
@@ -493,7 +507,12 @@ function Home({ user }: { user: Viewer | null }) {
     replacing = false,
     promotion = false,
   ) {
-    if (active && !replacing) {
+    const detour =
+      mode === "lesson" &&
+      active &&
+      active.mode !== "sprint" &&
+      active.mode !== "placement";
+    if (active && !replacing && !detour) {
       setPendingStart({ mode, c, qs, promotion });
       window.scrollTo(0, 0);
       return;
@@ -501,6 +520,7 @@ function Home({ user }: { user: Viewer | null }) {
     if (promotion) selectLevel(c.level, "promoted");
     else if (
       mode !== "placement" &&
+      mode !== "lesson" &&
       mode !== "review" &&
       mode !== "focus" &&
       mode !== "tutor" &&
@@ -523,6 +543,15 @@ function Home({ user }: { user: Viewer | null }) {
         : (qs ?? deck(c, mode === "sprint" ? 50 : c.count, seed));
     if (!questions.length) return;
     const start: Active = {
+      parent:
+        detour && active
+          ? {
+              ...active,
+              input: value,
+              interrupted: true,
+              hinted: active.hinted || !active.graded,
+            }
+          : active?.parent,
       id: id(),
       day,
       mode,
@@ -535,7 +564,7 @@ function Home({ user }: { user: Viewer | null }) {
       graded: false,
       hinted: false,
     };
-    finishing.current = false;
+    finishing.current = "";
     setValue("");
     setNow(t);
     setResult(null);
@@ -568,9 +597,9 @@ function Home({ user }: { user: Viewer | null }) {
     [refresh, user],
   );
   const finish = useCallback(
-    (a: Active, complete: boolean) => {
-      if (finishing.current) return;
-      finishing.current = true;
+    (a: Active, complete: boolean, returnNow = false) => {
+      if (finishing.current === a.id) return;
+      finishing.current = a.id;
       const finished = Date.now(),
         elapsed =
           a.mode === "sprint"
@@ -609,8 +638,18 @@ function Home({ user }: { user: Viewer | null }) {
           return c;
         });
       }
-      setActive(null);
-      setLocal("active", null);
+      setActive(a.parent ?? null);
+      setValue(a.parent?.input ?? "");
+      setLocal("active", a.parent ?? null);
+      if (a.parent && (returnNow || !a.entries.length)) {
+        if (a.entries.length) persist(session);
+        setView("round");
+        window.history.replaceState(null, "", "#round");
+        setEndAsk(false);
+        setError("");
+        window.scrollTo(0, 0);
+        return;
+      }
       setResult(session);
       setView("results");
       window.history.replaceState(null, "", "#results/" + session.id);
@@ -897,7 +936,7 @@ function Home({ user }: { user: Viewer | null }) {
     />
   );
   function practiseLesson(l: Lesson, count = 5) {
-    const questions = freshSet(l, count, id(), data);
+    const questions = freshSet(l, count, id(), data, active?.qs ?? []);
     run(
       "lesson",
       {
@@ -986,6 +1025,19 @@ function Home({ user }: { user: Viewer | null }) {
       open={() => navigate("memory")}
     />
   );
+  const assistRound = () =>
+    setActive((a) =>
+      a && !a.graded ? { ...a, hinted: true, interrupted: true } : a,
+    );
+  function returnFromHelp() {
+    const point = returnPoint;
+    if (!point) return;
+    rememberReturn(null);
+    window.history.pushState(null, "", point.hash);
+    routeFromHash();
+    setResumeMix(point.hash.startsWith("#memory"));
+    window.scrollTo(0, 0);
+  }
   const resultPlan = studyPlan;
   const nextTechnique =
     result?.mode === "lesson" &&
@@ -1043,7 +1095,80 @@ function Home({ user }: { user: Viewer | null }) {
           </a>
         </div>
       </header>
-      <main className="shell">
+      <HelpShell
+        value={{
+          go: (action, l, problem, course) => {
+            const hash = window.location.hash;
+            if (view === "round" && !active?.parent) rememberReturn(null);
+            if (
+              view !== "round" &&
+              /^#(memory|lesson|guide|reason|results|arena)(\/[-a-zA-Z0-9]+)*$/.test(
+                hash,
+              )
+            ) {
+              rememberReturn({
+                hash,
+                label:
+                  view === "results"
+                    ? "Return to question review"
+                    : view === "arena"
+                      ? "Return to Arena"
+                      : "Return to my question",
+              });
+            }
+            if (action === "practice") practiseLesson(l);
+            else if (action === "guide")
+              startGuide({
+                q: problem,
+                lesson: course,
+                level:
+                  course?.level ??
+                  (view === "round"
+                    ? (active?.turn?.level ?? active?.cfg.level)
+                    : undefined) ??
+                  level,
+              });
+            else {
+              openLesson(l);
+              window.history.replaceState(
+                null,
+                "",
+                "#lesson/" + l.id + "/quick",
+              );
+            }
+          },
+        }}
+      >
+        {returnPoint &&
+          window.location.hash !== returnPoint.hash &&
+          ["lesson", "results", "guide", "reason", "resources"].includes(
+            view,
+          ) && (
+            <div className="resume-bar">
+              <button className="btn light" onClick={returnFromHelp}>
+                <ChevronLeft size={16} />
+                {returnPoint.label}
+              </button>
+              <button className="text-btn" onClick={() => rememberReturn(null)}>
+                Dismiss
+              </button>
+            </div>
+          )}
+        {view === "round" && active?.parent && (
+          <div className="resume-bar">
+            <span>
+              Extra practice · Return at any time. Marked answers will be saved.
+            </span>
+            <button
+              className="btn light"
+              onClick={() =>
+                finish(active, active.entries.length === active.qs.length, true)
+              }
+            >
+              Return to my question
+            </button>
+          </div>
+        )}
         {pendingStart && (
           <section className="notice swap-round" role="alert">
             <h2>Switch rounds?</h2>
@@ -1082,7 +1207,20 @@ function Home({ user }: { user: Viewer | null }) {
           (view !== "practice" || active.cfg.level !== level) && (
             <div className="resume-bar">
               <span>
-                Your {modes[active.mode].toLowerCase()} is in progress.
+                {active.mode === "sprint"
+                  ? "Your sprint timer is running."
+                  : active.mode === "placement"
+                    ? "Your placement check is in progress."
+                    : "Resume " +
+                      (active.graded ? "feedback on " : "") +
+                      prompt(
+                        active.qs[
+                          active.graded
+                            ? active.entries.length - 1
+                            : active.entries.length
+                        ],
+                      ) +
+                      (active.hinted ? " · Assisted" : "")}
               </span>
               <button className="btn dark" onClick={() => navigate("round")}>
                 Resume session
@@ -1201,6 +1339,7 @@ function Home({ user }: { user: Viewer | null }) {
         )}
         {view === "memory" && (
           <MemoryLab
+            autoResume={resumeMix}
             guide={(lesson, e) => startGuide({ lesson, q: e.q })}
             data={data}
             level={level}
@@ -1247,6 +1386,9 @@ function Home({ user }: { user: Viewer | null }) {
         )}
         {view === "lesson" && (
           <LessonPage
+            initialTab={
+              window.location.hash.endsWith("/quick") ? "quick" : "visual"
+            }
             finish={(s) => {
               persist(s);
               openResult(s);
@@ -1254,7 +1396,10 @@ function Home({ user }: { user: Viewer | null }) {
             openResult={openResult}
             guide={() => startGuide({ lesson: selected })}
             reason={() => openReason(selected)}
-            key={selected.id}
+            key={
+              selected.id +
+              (window.location.hash.endsWith("/quick") ? "-quick" : "")
+            }
             guest={!user}
             l={selected}
             record={(entry) => {
@@ -1644,6 +1789,24 @@ function Home({ user }: { user: Viewer | null }) {
                 )
               )}
             </section>
+            {active.mode !== "placement" && (
+              <QuestionHelp
+                key={active.id + ":" + idx}
+                q={q}
+                course={roundLesson}
+                typed={value}
+                attempt={active.graded ? last : undefined}
+                assist={active.graded ? undefined : assistRound}
+                chat={false}
+                timed={active.mode === "sprint"}
+              />
+            )}
+            {active.mode === "placement" && (
+              <small className="qh-info">
+                You can choose a lesson for each question in your results after
+                placement.
+              </small>
+            )}
             {active.mode === "sprint" && sprintFeedback && (
               <p className="sprint-feedback" role="status">
                 Previous answer · {sprintFeedback}
@@ -1652,16 +1815,26 @@ function Home({ user }: { user: Viewer | null }) {
             {active.mode !== "placement" && (
               <div className="round-coach">
                 <CoachLink
-                  text={
-                    active.mode === "tutor" && active.graded && last
-                      ? coachFor(last)
-                      : brief([], q)
-                  }
-                  onOpen={() => {
-                    if (!active.graded) setActive({ ...active, hinted: true });
-                  }}
+                  text={questionBrief(
+                    q,
+                    roundLesson,
+                    active.graded ? last : undefined,
+                    value,
+                    appliedTutor
+                      ? everyday(q)
+                      : practical && roundLesson
+                        ? application(roundLesson, q)
+                        : "",
+                    studioOrigin,
+                  )}
+                  onOpen={active.graded ? undefined : assistRound}
                   label="Ask ChatGPT about this question"
                 />
+                {!active.graded && (
+                  <small>
+                    Opening coaching marks this question as assisted.
+                  </small>
+                )}
               </div>
             )}
           </div>
@@ -1945,6 +2118,12 @@ function Home({ user }: { user: Viewer | null }) {
                         <strong>
                           Answer {answer(e.q)} · {resultMethod(e.q).name}
                         </strong>
+                        <QuestionHelp
+                          q={e.q}
+                          course={lessonById(result.cfg.lessonId)}
+                          attempt={e}
+                          guide={!supported(e.q)}
+                        />
                         {supported(e.q) && (
                           <button
                             className="text-btn gc-review"
@@ -2049,7 +2228,10 @@ function Home({ user }: { user: Viewer | null }) {
               </p>
               <div className="actions">
                 <CoachLink text={coachText} />
-                <Copy value={coachText} label="Copy for this chat" />
+                <Copy
+                  value={coachingPlan(coachText)}
+                  label="Copy for this chat"
+                />
               </div>
               <p className="small">
                 Choose your examples, copy your lesson and paste it into ChatGPT
@@ -2071,11 +2253,11 @@ function Home({ user }: { user: Viewer | null }) {
             </div>
             <details className="panel content">
               <summary>Preview the coaching notes</summary>
-              <p className="prewrap">{coachText}</p>
+              <p className="prewrap">{coachingPlan(coachText)}</p>
             </details>
           </div>
         )}
-      </main>
+      </HelpShell>
       <footer className="footer">
         <span>
           <span className="footer-brand">NumberSense</span> · Mental maths
