@@ -1,4 +1,6 @@
 "use client";
+import { VisualLesson, pendingLesson } from "./VisualLesson";
+import { marks as visualMarks } from "../lib/lesson-check";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -84,7 +86,9 @@ function LessonRow({
   now: number;
   open: (l: Lesson) => void;
 }) {
-  const state = lessonState(l, data, now);
+  const state = lessonState(l, data, now),
+    draft = pendingLesson(l, data),
+    visual = data.find((s) => s.mode === "visual" && s.cfg.lessonId === l.id);
   return (
     <button className="lesson-row" onClick={() => open(l)}>
       <span
@@ -100,11 +104,17 @@ function LessonRow({
       <span className="row-state">
         {state.ready
           ? "Recall due"
-          : state.completed
-            ? "Practised"
-            : state.started
-              ? "In progress"
-              : ""}
+          : draft
+            ? "Resume · " + (draft.stage + 1) + "/4"
+            : state.completed
+              ? "Practised"
+              : visual
+                ? "Lesson · " +
+                  visualMarks(l, visual).filter(Boolean).length +
+                  "/3"
+                : state.started
+                  ? "In progress"
+                  : ""}
       </span>
       <ChevronRight size={18} />
     </button>
@@ -134,8 +144,14 @@ export function Academy({
   const pool = lessons.filter((l) => l.level === level);
   const recommended =
     pool.find((l) => lessonState(l, data, now).ready) ??
+    pool.find((l) => pendingLesson(l, data)) ??
     pool.find((l) => !lessonState(l, data, now).completed) ??
     pool[0];
+  const draft = pendingLesson(recommended, data),
+    last = data.find(
+      (s) => s.mode === "visual" && s.cfg.lessonId === recommended.id,
+    ),
+    due = lessonState(recommended, data, now).ready;
   const completed = pool.filter(
     (l) => lessonState(l, data, now).completed,
   ).length;
@@ -160,9 +176,21 @@ export function Academy({
             {stageLabel(level)} · Your next lesson
           </span>
           <h2>{recommended.title}</h2>
-          <p>{recommended.use}</p>
+          <p>
+            {due
+              ? "A recall check is due. Start with five questions before you look at the examples."
+              : draft
+                ? "Resume part " + (draft.stage + 1) + " of your visual lesson."
+                : last
+                  ? "You finished the visual lesson. Review your result or try five questions to build recall."
+                  : recommended.use}
+          </p>
           <button className="btn cream" onClick={() => open(recommended)}>
-            {completed ? "Continue learning" : "Open recommended lesson"}{" "}
+            {draft && !due
+              ? "Resume lesson"
+              : completed
+                ? "Continue learning"
+                : "Open recommended lesson"}{" "}
             <ArrowRight size={16} />
           </button>
         </div>
@@ -358,6 +386,8 @@ function WorkedExample({
 }
 
 export function LessonPage({
+  finish,
+  openResult,
   guide,
   reason,
   l,
@@ -381,12 +411,14 @@ export function LessonPage({
   record: (e: Entry) => void;
   back: () => void;
   start: (count?: number) => void;
+  finish: (s: Session) => void;
+  openResult: (s: Session) => void;
   guide: () => void;
   reason: () => void;
   recall: () => void;
   resources: () => void;
 }) {
-  const [deep, setDeep] = useState(false);
+  const [tab, choose] = useState<"visual" | "quick" | "deep">("visual");
   const book = books[l.book],
     state = lessonState(l, data, now),
     coach = lessonBrief(l, evidence, origin);
@@ -402,23 +434,60 @@ export function LessonPage({
       </div>
       <h1>{l.title}</h1>
       <p className="lesson-intro">{l.use}</p>
-      <button className="btn blue gc-lesson" onClick={guide}>
-        Teach me step by step <ArrowRight size={16} />
-      </button>
-      <button className="text-btn lesson-reason" onClick={reason}>
-        Spot the mistake <ArrowRight size={16} />
-      </button>
-      <div className="lesson-switch" role="group" aria-label="Lesson depth">
-        <button aria-pressed={!deep} onClick={() => setDeep(false)}>
-          <BookOpen size={17} />
+      {state.ready && (
+        <div className="recall-notice">
+          <RotateCcw size={18} />
+          <span>
+            Your recall check is due. Try five fresh questions from memory.
+          </span>
+          <button className="btn light" onClick={recall}>
+            Start recall
+          </button>
+        </div>
+      )}
+      <div
+        className="lesson-switch vl-switch"
+        role="group"
+        aria-label="Lesson format"
+      >
+        <button
+          aria-pressed={tab === "visual"}
+          onClick={() => choose("visual")}
+        >
+          Visual lesson
+        </button>
+        <button aria-pressed={tab === "quick"} onClick={() => choose("quick")}>
           Quick lesson
         </button>
-        <button aria-pressed={deep} onClick={() => setDeep(true)}>
-          <GraduationCap size={18} />
+        <button aria-pressed={tab === "deep"} onClick={() => choose("deep")}>
           Deep dive
         </button>
       </div>
-      {deep ? (
+      {tab !== "visual" && (
+        <div className="vl-shortcuts">
+          <button className="text-btn" onClick={guide}>
+            Teach me step by step <ArrowRight size={16} />
+          </button>
+          <button className="text-btn" onClick={reason}>
+            Spot the mistake <ArrowRight size={16} />
+          </button>
+        </div>
+      )}
+      {tab === "visual" ? (
+        <VisualLesson
+          l={l}
+          data={data}
+          finish={finish}
+          openResult={openResult}
+          guide={guide}
+          reason={reason}
+          practice={() => start(5)}
+          deep={() => {
+            choose("deep");
+            window.scrollTo(0, 0);
+          }}
+        />
+      ) : tab === "deep" ? (
         <DeepLesson
           lesson={l}
           guest={guest}
@@ -428,17 +497,6 @@ export function LessonPage({
         />
       ) : (
         <>
-          {state.ready && (
-            <div className="recall-notice">
-              <RotateCcw size={18} />
-              <span>
-                Your recall check is due. Try five fresh questions from memory.
-              </span>
-              <button className="btn light" onClick={recall}>
-                Start recall
-              </button>
-            </div>
-          )}
           <div className="lesson-columns">
             <div>
               <WorkedExample lesson={l} record={record} />

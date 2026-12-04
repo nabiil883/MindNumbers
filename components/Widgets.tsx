@@ -1,4 +1,5 @@
 import type { TutorPlan } from "../lib/tutor";
+import { marks as visualMarks } from "../lib/lesson-check";
 import { marks } from "../lib/reasoning";
 import type { StartTutor } from "./Tutor";
 import {
@@ -571,7 +572,18 @@ export function Dashboard({
               <span>
                 <strong>Your last round</strong>
                 <small>
-                  {latest.cfg.reason ? (
+                  {latest.cfg.visual ? (
+                    <>
+                      Visual lesson · {lessonById(latest.cfg.lessonId)?.title} ·{" "}
+                      {
+                        visualMarks(
+                          lessonById(latest.cfg.lessonId)!,
+                          latest,
+                        ).filter(Boolean).length
+                      }
+                      /3 checks
+                    </>
+                  ) : latest.cfg.reason ? (
                     <>
                       Spot the mistake ·{" "}
                       {lessonById(latest.cfg.reason.lesson)?.title} ·{" "}
@@ -719,19 +731,21 @@ export function Progress({
             <button className="history-row" key={s.id} onClick={() => open(s)}>
               <div>
                 <strong>
-                  {s.cfg.guided
-                    ? (s.cfg.guided.recall
-                        ? "Memory check · "
-                        : "Coaching · ") +
-                      prompt(
-                        s.cfg.guided.recall
-                          ? s.entries[0].q
-                          : s.cfg.guided.source,
-                      )
-                    : s.cfg.reason
-                      ? "Spot the mistake · " +
-                        lessonById(s.cfg.reason.lesson)?.title
-                      : (lessonById(s.cfg.lessonId)?.title ?? modes[s.mode])}
+                  {s.cfg.visual
+                    ? "Visual lesson · " + lessonById(s.cfg.lessonId)?.title
+                    : s.cfg.guided
+                      ? (s.cfg.guided.recall
+                          ? "Memory check · "
+                          : "Coaching · ") +
+                        prompt(
+                          s.cfg.guided.recall
+                            ? s.entries[0].q
+                            : s.cfg.guided.source,
+                        )
+                      : s.cfg.reason
+                        ? "Spot the mistake · " +
+                          lessonById(s.cfg.reason.lesson)?.title
+                        : (lessonById(s.cfg.lessonId)?.title ?? modes[s.mode])}
                 </strong>
                 <small>
                   {longDate(s.finished)} · Level {s.cfg.level}
@@ -739,9 +753,12 @@ export function Progress({
                 </small>
               </div>
               <b>
-                {s.cfg.reason
-                  ? marks(s).filter(Boolean).length + "/4"
-                  : correctCount(s) + "/" + s.entries.length}
+                {s.cfg.visual
+                  ? visualMarks(lessonById(s.cfg.lessonId)!, s).filter(Boolean)
+                      .length + "/3"
+                  : s.cfg.reason
+                    ? marks(s).filter(Boolean).length + "/4"
+                    : correctCount(s) + "/" + s.entries.length}
               </b>
               <ChevronRight size={18} />
             </button>
