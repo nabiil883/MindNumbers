@@ -41,7 +41,12 @@ export type ArenaState = {
   friends: Friend[];
   matches: MatchSummary[];
 };
+export type RaceComparison = {
+  question: Problem;
+  peer: { mark: RaceMark; ms: number } | null;
+};
 export type MatchView = MatchSummary & {
+  comparison?: RaceComparison[];
   current: Problem | null;
   review: Entry[] | null;
   activity?: {

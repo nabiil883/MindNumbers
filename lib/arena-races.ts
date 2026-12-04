@@ -40,7 +40,7 @@ const unavailable = () =>
   json(
     {
       error:
-        "This race has ended or the invitation was cancelled. Return to the Arena.",
+        "This race is unavailable. Check that you signed in with the invited account, or ask your friend for a fresh race link.",
     },
     404,
   );
@@ -229,6 +229,15 @@ export async function raceView(db: Database, owner: string, id: string) {
     ...summary,
     current: current(me),
     review: complete ? me.entries : null,
+    // Share timing and outcomes only after both clocks have stopped.
+    comparison: complete
+      ? questions.map((question, index) => ({
+          question,
+          peer: peer.entries[index]
+            ? { mark: peer.marks[index], ms: peer.entries[index].ms }
+            : null,
+        }))
+      : undefined,
     activity:
       row.mode === "live"
         ? {
