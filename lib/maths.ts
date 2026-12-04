@@ -36,6 +36,7 @@ export const modes = {
   duel: "Friend challenge",
   focus: "Match practice",
   tutor: "Adaptive tutor",
+  reason: "Spot the mistake",
   lesson: "Lesson practice",
 } as const;
 export type Mode = keyof typeof modes;
@@ -46,6 +47,7 @@ export type Config = {
   duration: number;
   lessonId?: string;
   focus?: Problem;
+  reason?: import("./reasoning").ReasonRecord;
   scale?: number;
 };
 export type Problem = { op: Op; a: number; b: number };
