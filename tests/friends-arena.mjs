@@ -235,6 +235,7 @@ try {
   assert.deepEqual(b1.activity.peerQuestion, a1.current);
   assert.equal(b1.activity.peerPoints, 1);
   assert.equal(b1.review, null);
+  assert.equal(b1.comparison, undefined);
   await submit(bob, id, 0, null);
   assert.deepEqual((await read(alice, id)).activity.theirs, ["skip"]);
   await shift(id, 31000);
@@ -243,6 +244,9 @@ try {
   assert.equal(expired.current, null);
   assert.equal(expired.theirScore, 0);
   assert.equal(expired.myScore, 1);
+  assert.equal(expired.comparison.length, 8);
+  assert.equal(expired.comparison[0].peer.mark, "skip");
+  assert.equal(expired.comparison[1].peer, null);
   assert.equal((await read(bob, id)).theirScore, 1);
   for (const u of [alice, bob]) {
     const saved = (await ok(u, "/practice")).sessions.filter(
@@ -280,6 +284,7 @@ try {
   assert.equal(sealed.theirScore, null);
   assert.equal(sealed.activity, undefined);
   assert.equal(sealed.review, null);
+  assert.equal(sealed.comparison, undefined);
   await ready(bob, timed.id);
   await shift(timed.id, 9000);
   for (let i = 0; i < 8; i++) {
@@ -290,6 +295,15 @@ try {
   assert.equal(final.theirScore, 8);
   assert.equal(final.myScore, 8);
   assert.equal(final.review.length, 8);
+  assert.deepEqual(
+    final.comparison.map((r) => r.question),
+    final.review.map((e) => e.q),
+  );
+  assert.deepEqual(Object.keys(final.comparison[0].peer).sort(), [
+    "mark",
+    "ms",
+  ]);
+  assert.equal(final.comparison[0].peer.mark, "correct");
   assert.ok(final.clock.mineAt > final.clock.theirsAt);
   console.log(
     "Passed shared starts, live updates, deadlines, retries, cancellation, separate timed turns, sealed scores and timed history.",

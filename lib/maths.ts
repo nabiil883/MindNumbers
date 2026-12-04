@@ -246,9 +246,12 @@ export function method(q: Problem): Method {
           a +
           " and count " +
           b +
-          " steps " +
+          (b === 1 ? " step " : " steps ") +
           (add ? "up." : "back."),
-        steps: [a + sign + b + " = " + result],
+        steps: [
+          "Start at " + a + ". Each step changes the number by one.",
+          Array.from({ length: b + 1 }, (_, i) => a + (add ? i : -i)).join(" → "),
+        ],
       };
     }
     const tens = b - (b % 10),

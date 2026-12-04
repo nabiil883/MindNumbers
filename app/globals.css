@@ -3088,3 +3088,106 @@ textarea {
   .race-room h1 { margin-bottom: 12px; }
   .race-message,.race-answer { padding: 17px; gap: 10px; }
 }
+
+.race-time-track {
+  height: 5px;
+  background: #d2e1da;
+  overflow: hidden;
+}
+.race-time-track > div {
+  height: 100%;
+  background: #51b27c;
+  transform-origin: left;
+}
+.race-clock.urgent + .race-time-track > div { background: #e37b32; }
+.race-leader {
+  text-align: center;
+  padding: 6px 12px;
+  font-weight: 650;
+  font-size: .9rem;
+  border-bottom: 1px solid var(--line);
+}
+.race-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.race-actions textarea { width: 100%; max-width: 100%; }
+.race-review { padding: clamp(15px, 4vw, 28px); }
+.review-tip {
+  width: 100%;
+  text-align: left;
+  color: #164535;
+  background: #eaf6eb;
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin: 16px 0;
+}
+.review-tip b { display: inline-block; text-decoration: underline; text-underline-offset: 3px; }
+.split-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0,1.35fr) repeat(2,minmax(0,1fr)) 18px;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+  padding: 13px 3px;
+  font-variant-numeric: tabular-nums;
+}
+.split-header {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: .85rem;
+  padding-top: 4px;
+}
+.split-item { border-top: 1px solid var(--line); }
+.split-item button[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.split {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  color: var(--muted);
+  font-size: .92rem;
+}
+.split svg { stroke-width: 2.7; }
+.split.correct { color: #116347; }
+.split.miss { color: #a72834; }
+.split-caption { margin-top: 14px; font-size: .86rem; }
+.retry-question {
+  padding: 16px;
+  margin: 0 0 14px;
+  background: #f4f7fb;
+  border-radius: 12px;
+}
+.retry-question form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  margin: 14px 0;
+}
+.retry-question label {
+  display: grid;
+  gap: 6px;
+  font-weight: 650;
+  flex: 1 1 130px;
+  min-width: 0;
+}
+.retry-question input {
+  width: 100%;
+  border-radius: 9px;
+  padding: 9px;
+  border: 1px solid #9cabc2;
+}
+.retry-question .text-btn { min-height: 44px; }
+.retry-question summary { color: var(--blue); font-weight: 600; margin: 12px 0; }
+.retry-question ol { padding-left: 22px; margin: 8px 0; }
+@media (max-width: 480px) {
+  .split-row { gap: 4px; grid-template-columns: minmax(0,1.15fr) repeat(2,minmax(0,1fr)) 16px; }
+  .split { font-size: .8rem; }
+  .split-header { font-size: .78rem; }
+  .split-row b { font-size: .93rem; }
+}

@@ -11,7 +11,7 @@ import {
   Radio,
   Timer,
 } from "lucide-react";
-import { arenaApi as api } from "../lib/arena-client";
+import { arenaApi as api, startRace } from "../lib/arena-client";
 import { RaceRoom, AnswerReview } from "./RaceRoom";
 import { parseAnswer, prompt } from "../lib/maths";
 import type { Viewer } from "../lib/identity";
@@ -55,6 +55,7 @@ export function Arena({
   level: number;
   onFinish: () => void;
 }) {
+  const [connectionError, setConnectionError] = useState("");
   const [race, setRace] = useState(raceFromHash);
   const [mode, setMode] = useState<RaceMode | "classic">("live");
   const [seconds, setSeconds] = useState<number>(60);
@@ -89,6 +90,7 @@ export function Arena({
     [edit, setEdit] = useState(false);
   async function load() {
     setData(await api<ArenaState>(""));
+    setConnectionError("");
   }
   useEffect(() => {
     if (!user || race || match) return;
@@ -97,10 +99,15 @@ export function Arena({
       if (document.hidden) return;
       try {
         const s = await api<ArenaState>("");
-        if (live) setData(s);
+        if (live) {
+          setData(s);
+          setConnectionError("");
+        }
       } catch (e) {
         if (live)
-          setError(e instanceof Error ? e.message : "Could not load arena.");
+          setConnectionError(
+            e instanceof Error ? e.message : "Could not load arena.",
+          );
       }
     }
     void refresh();
@@ -168,9 +175,9 @@ export function Arena({
   }
   const alerts = (
     <>
-      {error && (
+      {(error || connectionError) && (
         <p role="alert" className="arena-error">
-          {error}{" "}
+          {error || connectionError}{" "}
           <button
             className="text-btn"
             disabled={busy}
@@ -227,7 +234,13 @@ export function Arena({
   );
   if (user && race)
     return (
-      <RaceRoom key={race} id={race} back={closeRace} onFinish={onFinish} />
+      <RaceRoom
+        key={race}
+        id={race}
+        back={closeRace}
+        openRace={openRace}
+        onFinish={onFinish}
+      />
     );
   if (match)
     return (
@@ -360,12 +373,18 @@ export function Arena({
       {!user ? (
         <section className="panel content arena-join">
           <KeyRound />
-          <h2>Play with your own account</h2>
+          <h2>
+            {race ? "Join your friend’s race" : "Play with your own account"}
+          </h2>
           <p>
-            Sign in, choose a player name and exchange private friend codes.
-            Each of you keeps your own learning history.
+            {race
+              ? "Sign in with the account your friend invited. You’ll go straight to the race."
+              : "Sign in, choose a player name and exchange private friend codes. Each of you keeps your own learning history."}
           </p>
-          <a className="btn blue" href="/login?next=arena">
+          <a
+            className="btn blue"
+            href={race ? "/login?next=arena&race=" + race : "/login?next=arena"}
+          >
             Sign in to compete
           </a>
         </section>
@@ -485,6 +504,13 @@ export function Arena({
                       m.theirScore === null &&
                       (m.clock?.mode ?? "classic") === mode,
                   );
+                  const meetings = settled.filter((m) => m.peerCode === f.code);
+                  const won = meetings.filter(
+                    (m) => outcome(m) === "You won",
+                  ).length;
+                  const drawn = meetings.filter(
+                    (m) => outcome(m) === "Draw",
+                  ).length;
                   return (
                     <div className="friend-row" key={f.code}>
                       <div>
@@ -496,6 +522,12 @@ export function Arena({
                               ? "Request sent"
                               : "Friend"}
                         </small>
+                        {meetings.length > 0 && (
+                          <small>
+                            Your record · {won} won · {drawn} drawn ·{" "}
+                            {meetings.length - won - drawn} lost
+                          </small>
+                        )}
                       </div>
                       <div className="actions">
                         {f.status === "friend" ? (
@@ -510,14 +542,12 @@ export function Arena({
                                   return;
                                 }
                                 if (mode !== "classic") {
-                                  const result = await api<{ id: string }>("", {
-                                    action: "createRace",
+                                  const result = await startRace(
+                                    f.code,
                                     mode,
                                     seconds,
-                                    level: levelChoice,
-                                    code: f.code,
-                                    id: crypto.randomUUID(),
-                                  });
+                                    levelChoice,
+                                  );
                                   openRace(result.id);
                                   return;
                                 }

@@ -19,8 +19,10 @@ const root = createRoot(document.getElementById("root")!);
 const loginPage = location.pathname.replace(/\/$/, "") === "/login";
 const query = new URLSearchParams(location.search);
 const arena = query.get("next") === "arena";
-const home = arena ? "/#arena" : "/";
-const loginPath = arena ? "/login?next=arena" : "/login";
+const requestedRace = query.get("race") ?? "";
+const race = arena && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestedRace) ? requestedRace : "";
+const home = race ? "/#arena/race/" + race : arena ? "/#arena" : "/";
+const loginPath = arena ? "/login?next=arena" + (race ? "&race=" + race : "") : "/login";
 const fragment = new URLSearchParams(location.hash.replace(/^#\/?/, ""));
 const providerError = fragment.get("error") || query.get("error");
 const callback = ["access_token", "recovery_token", "invite_token", "confirmation_token", "email_change_token"]
