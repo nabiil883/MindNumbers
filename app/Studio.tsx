@@ -147,7 +147,9 @@ import { Arena } from "../components/Arena";
 import { Journey } from "../components/Journey";
 import { accountFetch } from "../lib/request-account";
 import type { Viewer } from "../lib/identity";
+import { MemoryCard, MemoryLab, MemoryResult } from "../components/MemoryLab";
 type View =
+  | "memory"
   | "guide"
   | "reason"
   | "arena"
@@ -187,7 +189,11 @@ const id = () => crypto.randomUUID();
 const todayLabel = (v: View) =>
   v === "arena" || v === "progress" || v === "coach"
     ? v
-    : v === "learn" || v === "reason" || v === "lesson" || v === "resources"
+    : v === "memory" ||
+        v === "learn" ||
+        v === "reason" ||
+        v === "lesson" ||
+        v === "resources"
       ? "learn"
       : v === "reminders" || v === "guide"
         ? "coach"
@@ -248,6 +254,7 @@ function readRoute(hasRound: boolean) {
         : [
               "practice",
               "learn",
+              "memory",
               "guide",
               "coach",
               "arena",
@@ -971,6 +978,14 @@ function Home({ user }: { user: Viewer | null }) {
       readingBrief(lessonById(result.cfg.lessonId) ?? readingLesson)
     );
   }, [result, data, level, planTime, timeline, readingLesson]);
+  const memoryCard = (
+    <MemoryCard
+      data={data}
+      level={level}
+      now={now}
+      open={() => navigate("memory")}
+    />
+  );
   const resultPlan = studyPlan;
   const nextTechnique =
     result?.mode === "lesson" &&
@@ -1089,12 +1104,16 @@ function Home({ user }: { user: Viewer | null }) {
             level={level}
             onLevel={selectLevel}
             reasoning={
-              <ReasonCard
-                data={data}
-                now={now}
-                level={level}
-                open={openReason}
-              />
+              <>
+                {" "}
+                {memoryCard}
+                <ReasonCard
+                  data={data}
+                  now={now}
+                  level={level}
+                  open={openReason}
+                />
+              </>
             }
             tutor={{ plan: personal, start: startTutor, done: tutorDone }}
             placement={startPlacement}
@@ -1180,15 +1199,34 @@ function Home({ user }: { user: Viewer | null }) {
             }}
           />
         )}
+        {view === "memory" && (
+          <MemoryLab
+            guide={(lesson, e) => startGuide({ lesson, q: e.q })}
+            data={data}
+            level={level}
+            now={now}
+            learn={openLesson}
+            back={() => navigate("learn")}
+            open={openResult}
+            save={(s) => {
+              persist(s);
+              openResult(s);
+            }}
+          />
+        )}
         {view === "learn" && (
           <Academy
             reasoning={
-              <ReasonCard
-                data={data}
-                now={now}
-                level={level}
-                open={openReason}
-              />
+              <>
+                {" "}
+                {memoryCard}
+                <ReasonCard
+                  data={data}
+                  now={now}
+                  level={level}
+                  open={openReason}
+                />
+              </>
             }
             level={level}
             changeLevel={selectLevel}
@@ -1265,6 +1303,7 @@ function Home({ user }: { user: Viewer | null }) {
           <Progress
             journey={
               <>
+                {memoryCard}
                 <TutorReport
                   key={level}
                   data={data}
@@ -1627,6 +1666,16 @@ function Home({ user }: { user: Viewer | null }) {
             )}
           </div>
         )}
+        {view === "results" && result?.mode === "memory" && (
+          <MemoryResult
+            s={result}
+            data={data}
+            now={now}
+            home={() => navigate("memory")}
+            learn={openLesson}
+            guide={(lesson, e) => startGuide({ lesson, q: e.q })}
+          />
+        )}
         {view === "results" && !result && (
           <section className="panel content narrow">
             <h1>Round results</h1>
@@ -1696,6 +1745,7 @@ function Home({ user }: { user: Viewer | null }) {
           )}
         {view === "results" &&
           result &&
+          result.mode !== "memory" &&
           result.mode !== "visual" &&
           result.mode !== "guided" &&
           result.mode !== "reason" && (
