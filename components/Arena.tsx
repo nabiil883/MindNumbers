@@ -1,4 +1,5 @@
 "use client";
+import { MatchPractice, type PracticeActions } from "./MatchPractice";
 import { useEffect, useState } from "react";
 import {
   Trophy,
@@ -50,10 +51,12 @@ export function Arena({
   user,
   level,
   onFinish,
+  practice,
 }: {
   user: Viewer | null;
   level: number;
   onFinish: () => void;
+  practice: PracticeActions;
 }) {
   const [connectionError, setConnectionError] = useState("");
   const [race, setRace] = useState(raceFromHash);
@@ -240,6 +243,7 @@ export function Arena({
         back={closeRace}
         openRace={openRace}
         onFinish={onFinish}
+        practice={practice}
       />
     );
   if (match)
@@ -349,6 +353,7 @@ export function Arena({
             </>
           )}
         </div>
+        <MatchPractice match={match} actions={practice} />
         {match.review && <AnswerReview entries={match.review} />}
       </div>
     );

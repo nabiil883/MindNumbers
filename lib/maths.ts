@@ -34,6 +34,7 @@ export const modes = {
   review: "Mistake review",
   coach: "Coached practice",
   duel: "Friend challenge",
+  focus: "Match practice",
   lesson: "Lesson practice",
 } as const;
 export type Mode = keyof typeof modes;
@@ -43,6 +44,7 @@ export type Config = {
   count: number;
   duration: number;
   lessonId?: string;
+  focus?: Problem;
   scale?: number;
 };
 export type Problem = { op: Op; a: number; b: number };

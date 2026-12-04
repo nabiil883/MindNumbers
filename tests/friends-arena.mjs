@@ -314,3 +314,112 @@ try {
 } finally {
   await worker.dispose();
 }
+
+// Exercise the actual practice generator and recall schedule from the app.
+const focusBundle = await build({
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: `export * from "./lib/match-practice";export * from "./lib/maths";export {matchDeck} from "./lib/arena-model";export {validSession} from "./lib/validate-session";`,
+  },
+  bundle: true,
+  platform: "node",
+  format: "esm",
+  write: false,
+});
+const fp = await import(
+  "data:text/javascript;base64," +
+    Buffer.from(focusBundle.outputFiles[0].contents).toString("base64")
+);
+for (let level = 1; level <= 6; level++) {
+  for (let i = 0; i < 10; i++) {
+    const race = fp.matchDeck(level, "race" + i);
+    for (const q of race) {
+      const set = fp.focusDeck(level, q, race, [], "practice" + i);
+      assert.equal(new Set(set.map(fp.key)).size, 5);
+      for (const item of set) {
+        assert.equal(item.op, q.op);
+        assert.ok(!race.map(fp.key).includes(fp.key(item)));
+        if (item.op === "add" || item.op === "mul") {
+          const reversed = fp.key({ op: item.op, a: item.b, b: item.a });
+          assert.ok(!race.map(fp.key).includes(reversed));
+          if (item.a !== item.b) assert.ok(!set.map(fp.key).includes(reversed));
+        }
+        assert.ok(
+          Number.isFinite(fp.answer(item)) && fp.method(item).steps.length,
+        );
+      }
+    }
+  }
+}
+const bridge = { op: "add", a: 7, b: 5 };
+const other = { op: "sub", a: 6, b: 3 };
+const example = (q, ms, given = fp.answer(q)) => ({
+  q,
+  ms,
+  hinted: false,
+  given,
+});
+const mixed = [
+  example(other, 5000, 1),
+  example(bridge, 1000, 4),
+  example({ ...bridge, a: 8 }, 2000, null),
+];
+assert.equal(fp.matchFocus({ theirScore: null, review: mixed }), null);
+assert.deepEqual(fp.matchFocus({ theirScore: 2, review: mixed }).q, bridge);
+assert.deepEqual(
+  fp.matchFocus({
+    theirScore: 0,
+    review: [example(bridge, 10), example(other, 100)],
+  }).q,
+  other,
+);
+assert.deepEqual(
+  fp.matchFocus({
+    theirScore: 0,
+    review: [],
+    comparison: [{ question: bridge }],
+  }).q,
+  bridge,
+);
+assert.equal(fp.relatedLesson(bridge), "bridge");
+const practice = fp.focusDeck(1, bridge, [bridge], [], "first");
+assert.ok(practice.every((q) => fp.method(q).name === fp.method(bridge).name));
+const dayMs = 86400000;
+const focusRound = (day, hints = 0) => ({
+  id: crypto.randomUUID(),
+  day: "2026-01-01",
+  finished: day * dayMs,
+  mode: "focus",
+  complete: true,
+  elapsed: 5000,
+  cfg: {
+    level: 1,
+    ops: ["add"],
+    count: 5,
+    duration: 0,
+    focus: bridge,
+    scale: 2,
+  },
+  entries: practice.map((q, i) => ({ ...example(q, 1000), hinted: i < hints })),
+});
+assert.ok(fp.validSession.safeParse(focusRound(1)).success);
+assert.ok(
+  !fp.validSession.safeParse({ ...focusRound(1), entries: mixed }).success,
+);
+const scheduled = (...rounds) =>
+  fp.focusSchedule(rounds).get(fp.focusId(1, bridge));
+assert.equal(scheduled({ ...focusRound(1), complete: false }), undefined);
+assert.equal(scheduled(focusRound(1), focusRound(1.5)).due, 2 * dayMs);
+assert.equal(scheduled(focusRound(2, 1), focusRound(1)).due, 5 * dayMs);
+assert.equal(scheduled(focusRound(1), focusRound(2, 2)).due, 3 * dayMs);
+assert.equal(
+  scheduled(...[1, 2, 5, 12].map((d) => focusRound(d))).due,
+  26 * dayMs,
+);
+assert.equal(
+  scheduled(...[1, 2, 5, 12, 26].map((d) => focusRound(d))).due,
+  Infinity,
+);
+console.log(
+  "Passed five fresh problems across all six levels, focus selection, hint scoring, saved session validation and spaced recall.",
+);

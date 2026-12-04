@@ -19,6 +19,7 @@ export const validSession = z
     mode: z.enum([
       "daily",
       "custom",
+      "focus",
       "sprint",
       "review",
       "coach",
@@ -32,6 +33,7 @@ export const validSession = z
       count: z.number().int().min(1).max(1500),
       scale: z.literal(2).optional(),
       lessonId: z.string().max(40).optional(),
+      focus: problem.optional(),
       duration: z.number().int().min(0).max(120),
     }),
     day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -41,6 +43,19 @@ export const validSession = z
     complete: z.boolean(),
   })
   .superRefine((round, ctx) => {
+    if (
+      round.mode === "focus" &&
+      (!round.cfg.focus ||
+        round.cfg.count !== 5 ||
+        round.entries.length > 5 ||
+        (round.complete && round.entries.length !== 5) ||
+        round.entries.some((e) => e.q.op !== round.cfg.focus?.op))
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Invalid match practice round.",
+      });
+    }
     if (round.mode !== "placement") return;
     const checked: Entry[] = [];
     for (const item of round.entries) {
