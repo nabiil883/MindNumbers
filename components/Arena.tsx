@@ -13,6 +13,7 @@ import {
   Timer,
 } from "lucide-react";
 import { arenaApi as api, startRace } from "../lib/arena-client";
+import { FamilyLobby, FamilyRoom, InviteClock } from "./FamilyRoom";
 import { RaceRoom, AnswerReview } from "./RaceRoom";
 import { parseAnswer, prompt } from "../lib/maths";
 import type { Viewer } from "../lib/identity";
@@ -27,6 +28,11 @@ import {
 } from "../lib/arena-model";
 import { stageLabel } from "../lib/progression";
 import { Copy, LevelSelect } from "./Widgets";
+function familyFromHash() {
+  return typeof window === "undefined"
+    ? null
+    : /^#arena\/family\/([a-f0-9-]{36})(\/guest)?$/i.exec(location.hash);
+}
 function raceFromHash() {
   return typeof window !== "undefined"
     ? (/^#arena\/race\/([a-f0-9-]{36})$/i.exec(location.hash)?.[1] ?? null)
@@ -59,13 +65,21 @@ export function Arena({
   practice: PracticeActions;
 }) {
   const [connectionError, setConnectionError] = useState("");
+  const [family, setFamily] = useState(familyFromHash);
   const [race, setRace] = useState(raceFromHash);
   const [mode, setMode] = useState<RaceMode | "classic">("live");
   const [seconds, setSeconds] = useState<number>(60);
   useEffect(() => {
-    const route = () => setRace(raceFromHash());
+    const route = () => {
+      setRace(raceFromHash());
+      setFamily(familyFromHash());
+    };
     window.addEventListener("popstate", route);
-    return () => window.removeEventListener("popstate", route);
+    window.addEventListener("hashchange", route);
+    return () => {
+      window.removeEventListener("popstate", route);
+      window.removeEventListener("hashchange", route);
+    };
   }, []);
   function openRace(id: string) {
     history.replaceState(null, "", "#arena/race/" + id);
@@ -75,6 +89,7 @@ export function Arena({
   function closeRace() {
     history.replaceState(null, "", "#arena");
     setRace(null);
+    setFamily(null);
     setError("");
     setNotice("");
     window.scrollTo(0, 0);
@@ -96,7 +111,7 @@ export function Arena({
     setConnectionError("");
   }
   useEffect(() => {
-    if (!user || race || match) return;
+    if (!user || race || family || match) return;
     let live = true;
     async function refresh() {
       if (document.hidden) return;
@@ -121,7 +136,7 @@ export function Arena({
       clearInterval(id);
       window.removeEventListener("focus", refresh);
     };
-  }, [user, race, match]);
+  }, [user, race, family, match]);
   const waiting =
     match?.mine === matchSize && match.theirScore === null ? match.id : null;
   useEffect(() => {
@@ -235,6 +250,17 @@ export function Arena({
       </button>
     </form>
   );
+  if (family && (user || family[2]))
+    return (
+      <FamilyRoom
+        key={family[0]}
+        id={family[1]}
+        guest={!!family[2]}
+        back={closeRace}
+        onFinish={onFinish}
+        practice={family[2] ? undefined : practice}
+      />
+    );
   if (user && race)
     return (
       <RaceRoom
@@ -366,8 +392,8 @@ export function Arena({
           </span>
           <h1>Friends arena</h1>
           <p>
-            Race side by side on two devices, take timed turns or play at your
-            own pace. You both get the same eight questions.
+            Challenge a friend or bring everyone into a family game. Play live,
+            take timed turns or go at your own pace.
           </p>
         </div>
         <div className="arena-emblem" aria-hidden="true">
@@ -379,12 +405,12 @@ export function Arena({
         <section className="panel content arena-join">
           <KeyRound />
           <h2>
-            {race ? "Join your friend’s race" : "Play with your own account"}
+            {race ? "Join your friend’s race" : "Host a game or play a friend"}
           </h2>
           <p>
             {race
               ? "Sign in with the account your friend invited. You’ll go straight to the race."
-              : "Sign in, choose a player name and exchange private friend codes. Each of you keeps your own learning history."}
+              : "Sign in to host a family game or challenge a friend. Children can open a private guest link from the host without an account."}
           </p>
           <a
             className="btn blue"
@@ -404,6 +430,16 @@ export function Arena({
         </section>
       ) : (
         <>
+          <FamilyLobby
+            level={level}
+            friends={data.friends}
+            cards={data.families ?? []}
+            open={(id) => {
+              history.replaceState(null, "", "#arena/family/" + id);
+              setFamily(familyFromHash());
+              window.scrollTo(0, 0);
+            }}
+          />
           {data.matches
             .filter((m) => m.clock && m.theirScore === null)
             .map((m) => (
@@ -416,6 +452,14 @@ export function Arena({
                     {m.clock!.seconds}s · {stageLabel(m.level)} ·{" "}
                     {matchLabel(m)}
                   </small>
+                  {!m.clock!.start && (
+                    <InviteClock
+                      compact
+                      now={m.clock!.now}
+                      deadline={m.clock!.inviteEnd}
+                      live={m.clock!.mode === "live"}
+                    />
+                  )}
                 </div>
                 <button className="btn blue" onClick={() => openRace(m.id)}>
                   {m.clock!.done
