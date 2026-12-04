@@ -3754,3 +3754,82 @@ textarea {
  .fam-room .fam-game {gap:12px}
 }
 @media(prefers-reduced-motion:reduce){.fam-sky span,.fam-feedback{transition:none;animation:none}}
+
+/* Arena navigation and invitations */
+.arena-heading {background:none;color:var(--ink);padding:4px 0;margin-bottom:17px;overflow-wrap:anywhere}
+.arena-heading h1 {color:var(--ink);font-size:clamp(2rem,4vw,3rem);margin:0 0 6px}
+.arena-heading p {color:var(--muted)}
+.arena-heading .welcome-chip,.arena-heading .arena-emblem {display:none}
+.arena-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;background:#e7ebf4;padding:5px;border-radius:15px;margin:0 0 20px}
+.arena-tabs button,.friend-shortcut,.friend-search,.room-edit,.invite-panel h2 {display:flex;align-items:center;gap:9px}
+.arena-tabs button {justify-content:center;border-radius:11px;min-height:47px;font-weight:630;color:#44516a}
+.arena-tabs button[aria-pressed=true] {background:white;box-shadow:0 1px 5px #19233914;color:#2547ba}
+.arena-tabs button span {background:#274fd2;color:white;padding:1px 6px;border-radius:15px;font-size:.78rem}
+.arena-open {margin-bottom:18px}
+.arena-open h2 {margin-bottom:10px}
+.arena-open .fam-card {padding:15px 0}
+.arena-open small,.friend-shortcut small,.entry-choice small {display:block;color:var(--muted);font-weight:420;margin-top:4px;line-height:1.45}
+.friend-shortcut,.join-link {background:white;border:1px solid var(--line);border-radius:15px;padding:17px 20px;margin:14px 0;width:100%;text-align:left}
+.friend-shortcut span {flex:1}
+.friend-shortcut svg,.join-link svg {color:var(--blue)}
+.friend-search {padding:0 14px;border:1px solid #b8c2d5;border-radius:10px;margin:20px 0 6px}
+.friend-search input {width:100%;min-width:0;padding:12px 0;border:none;background:transparent}
+.join-link summary,.invite-manual summary,.other-invite summary {cursor:pointer;color:#2946a3;font-weight:620}
+.join-link summary svg {vertical-align:middle;margin-right:8px}
+.join-link form {display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin-top:14px}
+.join-link label {flex:1 1 210px;font-weight:550}
+.join-link input {width:100%;padding:11px;border-radius:10px;border:1px solid #b8c2d5;margin-top:6px}
+.join-link [role=alert],.room-name [role=alert]{color:#952c19;margin-top:9px}
+.link-setup {padding:23px 26px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.link-setup>.btn {min-height:51px;font-size:1rem}
+.link-setup>small {text-align:center;margin:0}
+.link-summary {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.link-summary b {font-size:1.24rem}
+.link-setup .fam-setup {border-top:1px solid var(--line);padding:16px 0 0}
+.fam-entry .safari-banner {padding-top:20px}
+.fam-entry .safari-banner .safari-art {max-width:240px}
+.entry-choice {background:#f5f6fc;padding:15px 17px;border-radius:14px}
+.entry-choice select {font-weight:520}
+.entry-choice small {font-size:.92rem;margin-top:9px}
+.room-name {display:grid;gap:12px;min-width:0}
+.room-name label {font-weight:650}
+.room-name label span {font-size:.85rem;color:var(--muted);font-weight:400}
+.room-name input {margin-top:7px;font-weight:450}
+.room-name .btn {min-width:145px}
+.room-edit {justify-self:start}
+.invite-panel .actions .btn:first-child {background:#274fd2;border-color:#274fd2;color:white}
+.invite-qr {display:grid;justify-items:center;padding:12px;border-radius:15px;border:1px solid var(--line)}
+.invite-qr svg {max-width:100%;height:auto}
+.invite-manual input {margin-top:10px}
+.other-invite {margin:16px auto;max-width:480px;padding:14px;background:#f5f6fc;border-radius:12px}
+.other-invite p {margin:12px 0}
+#room-roster {scroll-margin-top:90px}
+@media(max-width:620px){
+ .arena-tabs button {gap:5px;font-size:.88rem}
+ .fam-entry .safari-banner {display:flex;align-items:center;gap:0;padding:18px}
+ .fam-entry .safari-banner>div {padding:0}
+ .fam-entry .safari-banner h2 {font-size:1.7rem;margin:10px 0 7px}
+ .fam-entry .safari-banner .safari-art {width:100px;bottom:auto;top:8px;right:5px}
+ .fam-entry .safari-banner .fam-kicker {max-width:calc(100% - 92px);font-size:.78rem}
+ .link-setup {padding:18px;gap:13px}
+ .link-summary .btn {width:100%}
+ .join-link form .btn {width:100%}
+ .invite-panel .actions .btn {flex:1 1 auto}
+}
+@media(max-width:375px){.arena-tabs button svg{display:none}.fam-entry .safari-banner .safari-art{width:80px}}
+.invite-panel h2,.fam-stack h2 {margin-bottom:0}
+.invite-panel>small {margin:0}
+.link-setup .entry-choice {padding:0;background:none}
+.link-setup .entry-choice .fam-field {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.link-setup .entry-choice select {width:auto;max-width:100%;padding:9px 12px}
+@media(max-width:620px){
+ .arena-heading {margin-bottom:12px}
+ .arena-tabs {margin-bottom:12px}
+ .fam-entry {margin-top:12px}
+ .link-summary {gap:7px}
+ .link-summary .btn {width:auto;min-height:40px}
+ .link-setup {gap:11px}
+ .link-setup .entry-choice small {font-size:.86rem}
+ .fam-entry .safari-banner .fam-kicker {font-size:.75rem;max-width:calc(100% - 65px)}
+ .fam-entry .safari-banner .safari-art {width:78px;top:18px}
+}
