@@ -3345,3 +3345,86 @@ textarea {
 .reason-write textarea:focus-visible {outline:3px solid #3456dc;outline-offset:2px}
 .reason-comparison {overflow-wrap:anywhere;border-block:1px solid #dae1f1;margin:22px 0;padding:0 0 8px}
 .reason-comparison p {white-space:pre-wrap}
+
+/* Guided coaching */
+.gc-shortcut,.gc-row {width:100%;display:flex;align-items:center;gap:14px;text-align:left;color:#182948;background:white;border:1px solid #d7e1f3;border-radius:15px;padding:15px 18px;line-height:1.4}
+.gc-shortcut {margin:18px 0;background:#edf4ff;border-color:#c6d8fb}
+.gc-shortcut:hover,.gc-row:enabled:hover {border-color:#4768cc;background:#f3f7ff}
+.gc-shortcut>span:nth-child(2),.gc-row>span {flex:1;min-width:0;overflow-wrap:anywhere}
+.gc-avatar {display:inline-grid;place-items:center;flex:none;width:38px;height:38px;border-radius:13px;background:#244bca;color:white}
+.gc-shortcut small,.gc-desk small,.gc-room small,.gc-report small {display:block;color:#52617b;font-size:13px;line-height:1.55;font-weight:400;margin-top:4px}
+.gc-desk,.gc-paper {padding:0;overflow:hidden;margin:0 0 22px}
+.gc-banner,.gc-board {background-color:#142952;background-image:linear-gradient(#e0f2ff0b 1px,transparent 1px),linear-gradient(90deg,#e0f2ff0b 1px,transparent 1px);background-size:26px 26px;color:#fff}
+.gc-banner {display:flex;align-items:center;justify-content:space-between;gap:24px;padding:clamp(21px,4vw,34px)}
+.gc-kicker {display:flex;align-items:center;gap:8px;font-size:12px;font-weight:750;letter-spacing:.07em;text-transform:uppercase;color:#2847b2}
+.gc-banner .gc-kicker {color:#99ecd5}
+.gc-banner h2,.gc-banner h1 {font-size:clamp(24px,3vw,31px);letter-spacing:-.04em;color:white;line-height:1.2;margin:14px 0 8px}
+.gc-banner p {color:#e3ecff;max-width:460px;margin:0;line-height:1.56}
+.gc-sketch {flex:none;width:133px;text-align:center;display:grid;transform:rotate(-6deg);font:italic 29px Georgia,serif;color:#fff;line-height:1.1}
+.gc-sketch span {color:#89e8cd;font-size:23px}
+.gc-sketch i {color:#ffe18a;border-bottom:2px solid #ffe18a;padding:0 0 6px;justify-self:center}
+.gc-body {padding:clamp(18px,3.5vw,30px)}
+.gc-body label {display:grid;gap:9px;color:#192945;font-weight:650;line-height:1.5}
+.gc-body input,.gc-body select {width:100%;min-width:0;box-sizing:border-box;background:#fff;color:#132546;font-size:17px;font-family:inherit;line-height:1.45;font-weight:450;border:1px solid #a8bad7;padding:13px;border-radius:11px}
+.gc-body :is(input,select,button,summary):focus-visible,.gc-shortcut:focus-visible {outline:3px solid #4261d6;outline-offset:3px}
+.gc-body p,.gc-room p {line-height:1.58}
+.gc-body [role=alert] {color:#a02e23;font-size:15px}
+.gc-tabs {display:grid;grid-template-columns:repeat(3,1fr);padding:4px;background:#edf1f8;border-radius:13px;margin-bottom:23px;gap:3px}
+.gc-tabs button,.gc-chips button {font:inherit;border:0;background:transparent;color:#384766;font-size:14px;font-weight:650;padding:11px 6px;border-radius:9px;min-height:43px}
+.gc-tabs button[aria-pressed=true] {color:#2047bf;background:#fff;box-shadow:0 1px 5px #1329521c}
+.gc-chips,.gc-tools {display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:12px 0 21px}
+.gc-chips button {padding:6px 12px;background:#f4f7ff;border:1px solid #dae3f7;color:#2146ad;min-height:40px;font-variant-numeric:tabular-nums}
+.gc-chips button:hover {background:#e5eeff}
+.gc-help,.gc-log {margin-top:19px;color:#41526c;font-size:14px;overflow-wrap:anywhere}
+.gc-help summary,.gc-log summary {cursor:pointer;padding:7px 0;font-weight:650;color:#2548af}
+.gc-body .gc-foot,.gc-room>.gc-foot {margin-top:16px}
+.gc-stack {display:grid;gap:9px;margin:0 0 19px}
+.gc-row {font-weight:650;padding:13px;background:#f9fbff}
+.gc-row:disabled {opacity:1;color:#45536a;cursor:default}
+.gc-report .gc-stack {margin-top:20px}
+.gc-top {display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0}
+.gc-top small {text-align:right;margin:0}
+.gc-meter {display:flex;gap:6px;margin-bottom:16px}
+.gc-meter i {flex:1;border-radius:6px;background:#d9e1f0;height:5px}
+.gc-meter i.on {background:#3260dc}
+.gc-board {padding:24px 12px;text-align:center}
+.gc-board>span {font-size:clamp(28px,5vw,46px);font-weight:700;letter-spacing:-.03em;overflow-wrap:anywhere}
+.gc-board small {color:#d6e7ff}
+.gc-frame {margin:19px auto 0;display:flex;align-items:center;justify-content:center;gap:16px}
+.gc-frame>div {display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.gc-frame i {border:1px dashed #aac6f3;width:19px;height:19px;border-radius:5px}
+.gc-frame i.filled {background:#a3c4ff;border:0}
+.gc-frame i.moved {background:#ffdc77;border:0;border-radius:50%}
+.gc-previous {display:flex;flex-wrap:wrap;gap:7px;margin-bottom:18px}
+.gc-previous span {border-radius:7px;padding:7px 10px;background:#edf5f2;color:#146249;font-size:14px}
+.gc-voice {display:flex;align-items:flex-start;gap:13px;margin-bottom:20px}
+.gc-voice h1 {font-size:clamp(19px,2.6vw,24px);line-height:1.38;letter-spacing:-.025em;margin:3px 0;outline:0}
+.gc-answer {margin:12px 0 12px auto;width:fit-content;max-width:92%;background:#e5edff;color:#17398f;font-weight:650;padding:11px 16px;border-radius:16px 16px 4px;overflow-wrap:anywhere}
+.gc-reply,.gc-clue {background:#f1f4fa;padding:15px 17px;border-radius:4px 16px 16px;line-height:1.56;margin:15px 0;overflow-wrap:anywhere}
+.gc-reply p,.gc-clue p {margin:5px 0 0}
+.gc-good {background:#e7f7ee;color:#13563d}
+.gc-clue {background:#fff5db;color:#593d08;border-radius:13px}
+.gc-next {margin-top:14px}
+.gc-tools {justify-content:space-between;margin:13px 0 0}
+.gc-tools button {min-height:44px}
+.gc-log>div {padding:14px 0;border-top:1px solid #d8e0ee;line-height:1.55}
+.gc-log p {margin:5px 0}
+.gc-solution {padding-left:23px}
+.gc-solution li {padding:7px 0 7px 4px}
+.gc-reading a {color:#2048bb;text-decoration:underline;text-underline-offset:3px}
+.gc-reading button {margin:8px 0}
+.gc-review {display:flex;margin:14px 0}
+.gc-lesson {margin:0 14px 16px 0}
+@media(max-width:580px){
+ .gc-sketch {display:none}
+ .gc-body .btn,.gc-reading .btn {width:100%;white-space:normal;min-height:48px;height:auto}
+ .gc-tabs button {font-size:13px;padding-inline:3px}
+ .gc-tools {gap:4px 13px}
+ .gc-frame {gap:9px}
+ .gc-frame i {width:16px;height:16px}
+ .gc-shortcut {padding:13px;gap:10px}
+}
+.gc-draft {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.gc-draft>.gc-row {flex:1;min-width:175px}
+.gc-discard {min-height:44px;font-size:13px}
+@media(max-width:420px){.gc-chips{display:grid;grid-template-columns:1fr 1fr}.gc-chips button{min-height:43px}}
