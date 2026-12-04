@@ -423,3 +423,5 @@ assert.equal(
 console.log(
   "Passed five fresh problems across all six levels, focus selection, hint scoring, saved session validation and spaced recall.",
 );
+
+await import("./adaptive-tutor.mjs");
