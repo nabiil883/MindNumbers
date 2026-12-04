@@ -3212,3 +3212,69 @@ textarea {
 .focus-card .actions { margin-top: 16px; flex-wrap: wrap; }
 .focus-card .text-btn { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; }
 .focus-card .btn { white-space: normal; }
+
+/* Adaptive lessons and personal feedback */
+.hero-route { font-size:.84rem; margin-top:15px; font-weight:550; color:#ebf5ff }
+.next-side .actions { margin-top:auto; padding-top:14px; gap:12px }
+.tutor-shortcut, .tutor-invite {
+  margin:18px 0; display:flex; align-items:center; justify-content:space-between;
+  gap:20px; padding:clamp(18px,3vw,28px);
+}
+.tutor-shortcut p, .tutor-copy p { margin:5px 0 0; line-height:1.5; color:#485972 }
+.tutor-invite { background:linear-gradient(120deg,#f0f4ff,#fff 82%); border-color:#c5d2fd }
+.tutor-copy { flex:1 }
+.tutor-tag { display:flex; align-items:center; gap:7px; color:#284cc9; font-size:.86rem; font-weight:650 }
+.tutor-copy h2 { margin:12px 0 6px; font-size:clamp(1.5rem,3vw,2.05rem); line-height:1.1 }
+.tutor-copy .actions { margin-top:17px }
+.tutor-path { padding:0; margin:0; list-style:none; min-width:185px }
+.tutor-path li { display:flex; align-items:center; gap:12px; padding:10px 0; color:#53637c; font-size:.84rem }
+.tutor-path li+li { border-top:1px solid #dbe2f4 }
+.tutor-path b { background:#e1eaff; color:#2342b3; border-radius:9px; padding:9px 4px; min-width:54px; text-align:center; font-variant-numeric:tabular-nums }
+.tutor-path strong { display:block; color:#15223c; font-size:1rem }
+.tutor-rules summary, .teach-back summary { cursor:pointer; font-weight:650 }
+.tutor-reason { display:flex; align-items:flex-start; gap:10px; padding:13px 16px; margin-bottom:14px; background:#e8edff; color:#223f90; border-radius:13px; line-height:1.45 }
+.tutor-reason svg { flex-shrink:0; margin-top:2px }
+.tutor-feedback, .teach-back { max-width:390px; margin:14px auto; text-align:left; line-height:1.52; color:#384863 }
+.teach-back { padding:12px 15px; border:1px solid #ced9ec; border-radius:12px }
+.teach-back p, .step-guide p { margin:9px 0 }
+.teach-back textarea { width:100%; min-height:82px; padding:12px; font:inherit; border-radius:10px; border:1px solid #9fabbd; resize:vertical }
+.teach-back small, .tutor-report small { display:block; color:#53657f; line-height:1.5 }
+.teach-back small { margin-top:8px }
+.teach-back > button { margin:6px 0; display:flex }
+.step-guide { border-top:1px solid #c9d4e6; margin-top:14px; padding-top:14px }
+.step-guide label { display:block; font-weight:550 }
+.step-guide input { margin:9px 0 }
+.step-guide [role=status] { margin-top:9px; line-height:1.5 }
+.tutor-report { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin:20px 0; align-items:start }
+.tutor-report > article { min-width:0; margin:0 }
+.tutor-report .tutor-tag { margin-bottom:9px }
+.tutor-numbers { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:20px 0 }
+.tutor-numbers b { font-size:clamp(1.12rem,2.6vw,1.65rem); font-variant-numeric:tabular-nums }
+.tutor-bars { display:grid; grid-template-columns:repeat(7,1fr); gap:8px; text-align:center; margin:20px 0 12px; font-size:.86rem }
+.tutor-bars span { display:block; height:90px; margin:6px auto; max-width:36px; position:relative; background:#f3f6fa; border-radius:6px; overflow:hidden }
+.tutor-bars i { position:absolute; bottom:0; left:0; right:0; background:#cbd5e4 }
+.tutor-bars i+i { background:#2656dd }
+.tutor-report .bar-key { display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:.82rem }
+.bar-key i { width:11px; height:11px; background:#2656dd; border-radius:3px }
+.bar-key i+i { background:#cbd5e4; margin-left:8px }
+.technique-map details { border-top:1px solid #dde4ee; padding:0 0 10px }
+.technique-map summary { display:flex; align-items:center; gap:12px; cursor:pointer; padding:14px 0 4px; list-style:none }
+.technique-map summary::-webkit-details-marker { display:none }
+.technique-map summary span { flex:1 }
+.technique-map details[open] summary svg { transform:rotate(180deg) }
+.technique-map progress { width:100%; height:9px; accent-color:#225bd3 }
+.technique-map > small { margin-top:16px }
+.technique-map .text-btn { display:inline-flex; align-items:center; gap:6px }
+@media (max-width:760px) {
+  .tutor-report { grid-template-columns:1fr }
+  .tutor-shortcut,.tutor-invite { flex-direction:column; align-items:stretch; gap:13px }
+  .tutor-shortcut .btn,.tutor-copy .btn { width:100%; white-space:normal }
+  .tutor-path { min-width:0 }
+}
+.report-level { grid-column:1/-1; display:flex; align-items:center; flex-wrap:wrap; gap:10px; font-weight:600 }
+.report-level select { max-width:100%; padding:9px; background:white; color:#18213b; border:1px solid #bdc9df; border-radius:10px }
+.bridge-visual { margin-bottom:14px }
+.bridge-visual > div { display:grid; grid-template-columns:repeat(5,26px); gap:5px; margin:5px 0 9px }
+.bridge-visual i { width:26px; height:26px; border:1px dashed #8492ad; border-radius:50% }
+.bridge-visual .filled { background:#2557df; border:1px solid #2557df }
+.bridge-visual .moved { background:#087358; border:4px double white }
