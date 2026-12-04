@@ -135,6 +135,7 @@ export function freshSet(
   count: number,
   id: string,
   history: Session[],
+  avoid: Problem[] = [],
 ) {
   const seen = new Map<string, number>(examples(l).map((q) => [fact(q), 1]));
   for (const s of history.slice(0, 80)) {
@@ -145,6 +146,7 @@ export function freshSet(
     ])
       seen.set(fact(q), Math.max(s.finished, seen.get(fact(q)) ?? 0));
   }
+  for (const q of avoid) seen.set(fact(q), Number.MAX_SAFE_INTEGER);
   const pool = lessonDeck(l, Math.max(36, count), id),
     used = new Set<string>();
   const sorted = pool.sort(
