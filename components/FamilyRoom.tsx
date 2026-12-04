@@ -11,8 +11,13 @@ import {
   Link2,
   Settings2,
 } from "lucide-react";
+import { ChooseTeams, TeamBoard } from "./TeamPlay";
 import { arenaApi, ArenaError } from "../lib/arena-client";
 import {
+  defaultTeams,
+  gameName,
+  teamsFilled,
+  sides,
   animals,
   capacity,
   choices,
@@ -206,7 +211,8 @@ export function RoomCards({
         <div className="fam-card" key={c.id}>
           <div>
             <b>
-              {c.team ? "Star Safari" : "Family race"} · {c.count}{" "}
+              {gameName(c)}
+              {c.teams ? " · " + c.teams.join(" vs ") : ""} · {c.count}{" "}
               {c.count === 1 ? "player" : "players"}
             </b>
             <small>
@@ -258,13 +264,14 @@ export function FamilyLobby({
 }) {
   const [show, setShow] = useState(false),
     [access, setAccess] = useState<Access>("instant"),
-    [team, setTeam] = useState(true),
+    [style, setStyle] = useState<"safari" | "sides" | "race">("safari"),
     [mode, setMode] = useState<Settings["mode"]>("live"),
     [seconds, setSeconds] = useState(120),
     [chosen, setLevel] = useState(level),
     [codes, select] = useState<string[]>([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const team = style !== "race";
   async function create() {
     setBusy(true);
     setError("");
@@ -272,6 +279,7 @@ export function FamilyLobby({
       const r = await arenaApi<{ id: string }>("", {
         action: "familyCreate",
         access,
+        teams: style === "sides" ? defaultTeams : undefined,
         team,
         mode,
         seconds,
@@ -300,13 +308,46 @@ export function FamilyLobby({
         <Safari />
       </div>
       <div className="link-setup">
+        <div
+          className="fam-pick game-styles"
+          role="group"
+          aria-label="Game style"
+        >
+          <button
+            aria-pressed={style === "safari"}
+            onClick={() => setStyle("safari")}
+          >
+            <Star />
+            Star Safari<small>One shared goal</small>
+          </button>
+          <button
+            aria-pressed={style === "sides"}
+            onClick={() => setStyle("sides")}
+          >
+            <Users />
+            Team up<small>Two teams</small>
+          </button>
+          <button
+            aria-pressed={style === "race"}
+            onClick={() => setStyle("race")}
+          >
+            <Trophy />
+            Family race<small>Every player for themselves</small>
+          </button>
+        </div>
         <div className="link-summary">
           <div>
-            <b>{team ? "Star Safari" : "Family race"}</b>
+            <b>
+              {style === "sides"
+                ? "Pick sides in the lobby"
+                : team
+                  ? "Collect stars together"
+                  : "Race on the same questions"}
+            </b>
             <small>
               {modes[mode]} ·{" "}
               {mode === "classic" ? "No race clock" : seconds + " seconds"} ·{" "}
-              {team ? "Team play" : difficulty[chosen + 1]}
+              {team ? "Choose your own level" : difficulty[chosen + 1]}
             </small>
           </div>
           <button
@@ -318,22 +359,14 @@ export function FamilyLobby({
             {show ? "Hide settings" : "Game settings"}
           </button>
         </div>
+        {style === "sides" && (
+          <small>
+            Name the teams and choose captains after creating the link. Teams
+            can be different sizes. The highest average stars per player wins.
+          </small>
+        )}
         {show && (
           <div className="fam-setup">
-            <div className="fam-pick" role="group" aria-label="Game style">
-              <button aria-pressed={team} onClick={() => setTeam(true)}>
-                <Star /> Star Safari
-                <small>
-                  Work together. Each player chooses their own difficulty.
-                </small>
-              </button>
-              <button aria-pressed={!team} onClick={() => setTeam(false)}>
-                <Trophy /> Family race
-                <small>
-                  Same eight questions for everyone. Most correct wins.
-                </small>
-              </button>
-            </div>
             <label className="fam-field">
               When to play
               <select
@@ -425,8 +458,10 @@ export function FamilyLobby({
           {busy ? "Creating room…" : "Create invite link"}
         </button>
         <small>
-          You’ll get a link and QR code to share. The game waits for you to
-          start it.
+          You’ll get a link and QR code to share.{" "}
+          {style === "sides"
+            ? "You or a captain can start the game."
+            : "The game waits for you to start it."}
         </small>
       </div>
     </section>
@@ -569,7 +604,9 @@ async function request(
 }
 function Scores({ v }: { v: FamilyView }) {
   const final = v.phase === "finished";
-  const players = [...v.players].sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
+  const players = [...v.players].sort(
+    (a, b) => (a.side ?? 0) - (b.side ?? 0) || (a.rank ?? 0) - (b.rank ?? 0),
+  );
   return (
     <section className="panel content fam-scores">
       <h2>{final ? "Final scores" : "Everyone playing"}</h2>
@@ -589,6 +626,12 @@ function Scores({ v }: { v: FamilyView }) {
               {p.score === null ? p.count + "/8" : p.score + " ⭐"}
             </strong>
           </div>
+          {v.teams && p.side !== null && (
+            <small className={"team-tag side-" + p.side}>
+              {v.teams[p.side]}
+              {p.captain ? " · Captain" : ""}
+            </small>
+          )}
           <div className="fam-track" aria-hidden="true">
             {Array.from({ length: 8 }, (_, i) => (
               <i key={i} className={p.marks[i] ?? (i < p.count ? "sent" : "")}>
@@ -665,6 +708,7 @@ function Outfit({
   const update = (values: object) =>
     send("familyReady", {
       animal: me.animal,
+      side: me.side,
       level: me.level,
       ready: false,
       ...values,
@@ -693,14 +737,24 @@ function Outfit({
       ) : (
         <b>{difficulty[me.level + 1]}</b>
       )}
+      {v.teams && me.side !== null && (
+        <strong role="status">
+          Playing for {v.teams[me.side]}
+          {me.captain ? " · Captain" : ""}
+        </strong>
+      )}
       {v.mode === "live" && (
         <button
           className={"btn " + (me.ready ? "light" : "blue")}
-          disabled={busy}
+          disabled={busy || (!!v.teams && me.side === null)}
           onClick={() => update({ ready: !me.ready })}
         >
           <Check size={18} />
-          {me.ready ? "Ready · undo" : "I’m ready"}
+          {v.teams && me.side === null
+            ? "Choose a team first"
+            : me.ready
+              ? "Ready · undo"
+              : "I’m ready"}
         </button>
       )}
     </div>
@@ -875,9 +929,10 @@ export function FamilyRoom({
   const ready = v.players.filter((p) => p.ready).length,
     canStart =
       v.count >= 2 &&
-      !v.players.some((p) => p.pending) &&
+      !v.waitingApproval &&
+      (!v.teams || teamsFilled(v.players)) &&
       (!live || ready === v.count);
-  const title = v.team ? "Star Safari" : "Family race";
+  const title = gameName(v);
   const heading = (
     <div className="fam-heading">
       <span className="fam-kicker">
@@ -928,7 +983,9 @@ export function FamilyRoom({
                 No account needed.{" "}
                 {v.access === "approval"
                   ? "The host will check your badge before letting you in."
-                  : "Join the lobby and choose your animal."}
+                  : v.teams
+                    ? "Join the lobby, pick your team and choose your animal."
+                    : "Join the lobby and choose your animal."}
               </p>
               {v.canJoin ? (
                 <NameForm
@@ -992,6 +1049,7 @@ export function FamilyRoom({
               Review guests
             </button>
           )}
+          {v.teams && <ChooseTeams {...{ v, busy, send }} />}
           <section className="panel content fam-stack">
             <h2>You’re {displayPlayer(me)}</h2>
             <NameForm
@@ -1000,7 +1058,7 @@ export function FamilyRoom({
               busy={busy}
               submit={(nickname) => send("familyNickname", { nickname })}
             />
-            {v.team && (
+            {v.team && !v.teams && (
               <p>
                 Choose numbers that suit you. Each correct answer adds a star to
                 the family rocket. Aim for {v.count * 4} stars together with the
@@ -1009,15 +1067,56 @@ export function FamilyRoom({
             )}
             <Outfit {...{ v, me, send, busy }} />
             <p>
-              {live
-                ? "Everyone taps ready. The host starts a five-second countdown. Changing your animal or level resets your ready button."
-                : "The host opens the game once everyone has a place. You then have seven days to play."}
+              {v.teams
+                ? live
+                  ? "Everyone taps ready. The host or a captain starts the five-second countdown. Changing your level or animal also resets your ready button."
+                  : "The host or a captain opens the game. You then have seven days to play."
+                : live
+                  ? "Everyone taps ready. The host starts a five-second countdown. Changing your animal or level resets your ready button."
+                  : "The host opens the game once everyone has a place. You then have seven days to play."}
             </p>
           </section>
           <section id="room-roster" className="panel content fam-stack">
             <h2>
               {v.count} of {capacity} places taken
             </h2>
+            {v.host || me.captain ? (
+              <>
+                <p role="status">
+                  {v.waitingApproval
+                    ? "The host needs to review waiting guests."
+                    : v.teams && !teamsFilled(v.players)
+                      ? "Put everyone on a team, with at least one player on each side."
+                      : live
+                        ? ready +
+                          " of " +
+                          v.count +
+                          " ready. " +
+                          (canStart
+                            ? "You can start the countdown."
+                            : "Everyone needs to tap ready.")
+                        : "Open the game when everyone has joined."}
+                </p>
+                <button
+                  className="btn blue"
+                  disabled={busy || !canStart}
+                  onClick={() => send("familyStart")}
+                >
+                  <Flag size={18} />
+                  {live
+                    ? v.teams
+                      ? "Start team game"
+                      : "Start family race"
+                    : "Open game for everyone"}
+                </button>
+              </>
+            ) : (
+              <p role="status">
+                {v.teams
+                  ? "Waiting for the host or a captain to start."
+                  : "Waiting for the host to start."}
+              </p>
+            )}
             {v.players.map((x) => (
               <div className="fam-player" key={x.id}>
                 <div>
@@ -1040,9 +1139,39 @@ export function FamilyRoom({
                             : "Getting ready"
                           : difficulty[x.level + 1])}
                   </small>
+                  {v.teams && !x.pending && (
+                    <small>
+                      {x.side === null ? "Choosing a team" : v.teams[x.side]}
+                      {x.captain ? " · Captain" : ""}
+                    </small>
+                  )}
                 </div>
                 {v.host && x.id !== me.id && (
                   <div className="actions">
+                    {v.teams && !x.pending && (
+                      <label className="fam-field team-move">
+                        <select
+                          aria-label={"Team for " + displayPlayer(x)}
+                          value={x.side ?? ""}
+                          disabled={busy}
+                          onChange={(e) =>
+                            send("familySide", {
+                              side: Number(e.target.value),
+                              seat: x.id,
+                            })
+                          }
+                        >
+                          <option value="" disabled>
+                            Assign team
+                          </option>
+                          {sides.map((s) => (
+                            <option key={s} value={s}>
+                              {v.teams![s]}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
                     {x.pending && (
                       <button
                         className="btn blue"
@@ -1064,55 +1193,38 @@ export function FamilyRoom({
               </div>
             ))}
             {v.host ? (
-              <>
-                {live && (
-                  <p>
-                    {ready} of {v.count} ready. Remove anyone who can’t join
-                    before you start.
-                  </p>
-                )}
-                <button
-                  className="btn blue"
-                  disabled={busy || !canStart}
-                  onClick={() => send("familyStart")}
-                >
-                  <Flag size={18} />
-                  {live ? "Start family race" : "Open game for everyone"}
-                </button>
-                <button
-                  className="text-btn"
-                  disabled={busy}
-                  onClick={() => send("familyCancel")}
-                >
-                  Cancel invitation
-                </button>
-              </>
+              <button
+                className="text-btn"
+                disabled={busy}
+                onClick={() => send("familyCancel")}
+              >
+                Cancel invitation
+              </button>
             ) : (
-              <>
-                <p role="status">Waiting for the host to start.</p>
-                <button
-                  className="text-btn"
-                  disabled={busy}
-                  onClick={() => send("familyLeave")}
-                >
-                  Leave lobby
-                </button>
-              </>
+              <button
+                className="text-btn"
+                disabled={busy}
+                onClick={() => send("familyLeave")}
+              >
+                Leave lobby
+              </button>
             )}
           </section>
         </>
       ) : (
         <>
-          {v.team && <Mission v={v} />}
+          {v.teams ? <TeamBoard v={v} /> : v.team && <Mission v={v} />}
           {final ? (
             <section className="panel content fam-stack fam-finish">
               <Trophy size={38} />
               <h2>
-                {v.team
-                  ? "Safari complete!"
-                  : me.rank === 1
-                    ? "First place!"
-                    : "Race complete!"}
+                {v.teams
+                  ? "Your round"
+                  : v.team
+                    ? "Safari complete!"
+                    : me.rank === 1
+                      ? "First place!"
+                      : "Race complete!"}
               </h2>
               <b>
                 {displayPlayer(me)} · {me.score} of 8 stars
