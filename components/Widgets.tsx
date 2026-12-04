@@ -1,4 +1,5 @@
 import type { TutorPlan } from "../lib/tutor";
+import { marks } from "../lib/reasoning";
 import type { StartTutor } from "./Tutor";
 import {
   historyAt,
@@ -255,6 +256,7 @@ export function Weekly({ data, now }: { data: Session[]; now: number }) {
   );
 }
 export function Dashboard({
+  reasoning,
   tutor,
   data,
   now,
@@ -287,6 +289,7 @@ export function Dashboard({
   level: number;
   onLevel: (n: number) => void;
   placement: () => void;
+  reasoning: React.ReactNode;
   tutor: { plan: TutorPlan; start: StartTutor; done: boolean };
 }) {
   const due = reviewQueue(historyAt(data, level), now).length;
@@ -532,6 +535,7 @@ export function Dashboard({
           </button>
         </section>
       )}
+      {reasoning}
       <div className="section-heading">
         <h2>Practice modes</h2>
       </div>
@@ -564,8 +568,19 @@ export function Dashboard({
               <span>
                 <strong>Your last round</strong>
                 <small>
-                  {lessonById(latest.cfg.lessonId)?.title ?? modes[latest.mode]}{" "}
-                  · {correctCount(latest)}/{latest.entries.length} correct
+                  {latest.cfg.reason ? (
+                    <>
+                      Spot the mistake ·{" "}
+                      {lessonById(latest.cfg.reason.lesson)?.title} ·{" "}
+                      {marks(latest).filter(Boolean).length}/4 steps
+                    </>
+                  ) : (
+                    <>
+                      {lessonById(latest.cfg.lessonId)?.title ??
+                        modes[latest.mode]}{" "}
+                      · {correctCount(latest)}/{latest.entries.length} correct
+                    </>
+                  )}
                   {latest.complete ? "" : " · Partial round"}
                 </small>
               </span>
@@ -701,7 +716,10 @@ export function Progress({
             <button className="history-row" key={s.id} onClick={() => open(s)}>
               <div>
                 <strong>
-                  {lessonById(s.cfg.lessonId)?.title ?? modes[s.mode]}
+                  {s.cfg.reason
+                    ? "Spot the mistake · " +
+                      lessonById(s.cfg.reason.lesson)?.title
+                    : (lessonById(s.cfg.lessonId)?.title ?? modes[s.mode])}
                 </strong>
                 <small>
                   {longDate(s.finished)} · Level {s.cfg.level}
@@ -709,7 +727,9 @@ export function Progress({
                 </small>
               </div>
               <b>
-                {correctCount(s)}/{s.entries.length}
+                {s.cfg.reason
+                  ? marks(s).filter(Boolean).length + "/4"
+                  : correctCount(s) + "/" + s.entries.length}
               </b>
               <ChevronRight size={18} />
             </button>
