@@ -3662,3 +3662,95 @@ textarea {
 .round-coach:has(>small) {flex-direction:column;gap:6px;display:flex;align-items:center;text-align:center}
 .round-coach>small {font-size:13px;color:#526682}
 .qh-panel .study-dialog .coach-launch .btn {margin:0}
+
+/* Shared invitation clock and family games */
+.invite-watch {display:flex;align-items:center;flex-wrap:wrap;gap:9px;padding:14px 18px;background:#e8efff;border:1px solid #bacdfb;color:#193979;border-radius:15px;margin:12px 0;font-weight:550}
+.invite-watch strong,.fam-hud strong {font-size:1.42rem;font-variant-numeric:tabular-nums}
+.invite-watch .btn {margin-left:auto;background:white}
+.invite-watch.soon {color:#813710;background:#fff1db;border-color:#f6c398}
+.invite-watch.compact {padding:0;background:none;border:0;margin:5px 0 0;gap:5px;font-size:.86rem}
+.invite-watch.compact strong{font-size:1rem}
+.fam-entry {margin:18px 0;border:1px solid #d8d9ee;border-radius:19px;background:white;overflow:hidden}
+.safari-banner {position:relative;isolation:isolate;display:flex;align-items:center;justify-content:space-between;padding:24px 30px 0;gap:18px;background:linear-gradient(115deg,#20245b,#3b3595);color:white}
+.safari-banner>div{padding-bottom:24px}
+.fam-kicker {display:flex;align-items:center;gap:7px;font-weight:650;font-size:.88rem;letter-spacing:.01em}
+.safari-banner .fam-kicker {color:#ffe58b}
+.safari-banner h2 {margin:9px 0;font-size:clamp(1.6rem,3vw,2rem)}
+.safari-banner p {color:#e6e5ff;max-width:510px}
+.safari-banner .btn {background:#ffde77;color:#222354;margin-top:16px}
+.safari-art {width:min(33%,325px);align-self:end}
+.fam-setup,.fam-stack,.fam-outfit,.fam-room {display:grid;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.fam-setup,.fam-card,.fam-history {padding:20px 26px}
+.fam-history summary,.fam-review summary {cursor:pointer;font-weight:620;color:#2946a3;padding:8px 0}
+.fam-history .fam-card {padding:16px 0}
+.fam-card,.fam-player,.fam-hud,.fam-lane>div,.fam-goal>div {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.fam-card,.fam-player,.fam-review>div {border-top:1px solid var(--line)}
+.fam-entry small,.fam-room small {display:block;color:var(--muted);margin:4px 0;line-height:1.45}
+.fam-pick,.fam-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fam-pick button {padding:16px;border:2px solid var(--line);border-radius:15px;text-align:left;font-weight:680}
+.fam-pick button svg {vertical-align:middle;margin-right:6px}
+.fam-pick small {font-weight:450;font-size:.94rem}
+.fam-pick [aria-pressed=true],.fam-animals [aria-pressed=true]{border-color:#4b44bd;background:#eeedff;color:#30257c}
+.fam-field {display:grid;gap:7px;font-weight:620;min-width:0}
+.fam-field select,.fam-room input {border:1px solid #b8c2d5;background:white;border-radius:11px;padding:12px;width:100%;min-width:0;font-size:1rem}
+.fam-check {display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.fam-check input {width:22px;height:22px}
+.fam-room {max-width:720px;margin:0 auto 35px;overflow-wrap:anywhere}
+.family-guest {max-width:760px;padding:24px 16px}
+.family-guest>.fam-room {margin-top:18px}
+.fam-heading h1 {font-size:clamp(1.85rem,5vw,2.6rem);margin-top:7px}
+.fam-heading .fam-kicker {color:#4a428c}
+.fam-room .back {justify-self:start;margin:0}
+.fam-room .invite-watch {margin:0}
+.fam-room .btn,.fam-room .text-btn,.fam-entry .btn {min-height:46px;white-space:normal;height:auto}
+.fam-room .actions {flex-wrap:wrap;margin:0}
+.fam-room textarea {width:100%}
+.fam-room .fam-stack,.fam-room .fam-review,.fam-room .fam-scores {margin:0}
+.fam-player {padding:12px 0 0}
+.fam-animals {display:flex;flex-wrap:wrap;gap:6px}
+.fam-animals button {width:50px;height:50px;font-size:28px;border:2px solid var(--line);border-radius:14px}
+.fam-animals button:disabled {opacity:.36}
+.fam-badge {letter-spacing:.2em;font-size:2rem;color:#373391}
+.fam-goal {padding:16px 22px 12px;border-radius:17px;background:linear-gradient(105deg,#20245b,#44369d);color:white}
+.fam-goal b{color:#ffe087}
+.fam-goal .fam-sky {margin:12px 18px 0;height:30px;position:relative;justify-content:flex-end;font-size:24px;background:repeating-linear-gradient(90deg,#a3a6ec 0 4px,transparent 4px 11px) left center/100% 2px no-repeat}
+.fam-sky span {position:absolute;transform:translateX(-50%) rotate(45deg);transition:left .55s ease;font-size:28px;z-index:1}
+.fam-game,.fam-finish {text-align:center;justify-items:center}
+.fam-game .fam-outfit,.fam-hud {width:100%}
+.fam-hud {color:#372b89;background:#f2f1ff;border-radius:13px;padding:10px 15px}
+.fam-game .fam-number {font-size:clamp(2.3rem,8vw,3.8rem);letter-spacing:-.045em;line-height:1.18}
+.fam-game form,.fam-review form {display:flex;gap:8px;max-width:380px;width:100%}
+.fam-game input {font-size:1.45rem;text-align:center}
+.fam-dots {display:grid;grid-template-columns:repeat(5,22px);gap:5px}
+.fam-dots i {display:grid;place-items:center;background:#4864d5;border-radius:50%;width:22px;height:22px}
+.fam-dots .gold {background:#ffbf35;box-shadow:inset 0 0 0 2px #ce8609}
+.fam-dots .cross {background:#e2e5ef}
+.fam-dots .cross:after {content:"×";font-style:normal;color:#474f66;font-weight:750;line-height:1}
+.fam-choices {display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:min(100%,420px)}
+.fam-choices button {font-size:1.9rem;font-weight:720;min-height:70px;border-radius:17px;color:#fff;background:#433ab6;box-shadow:0 4px #292371}
+.fam-choices button:active {transform:translateY(3px);box-shadow:none}
+.fam-feedback {color:#21644b;font-weight:620;animation:fam-pop .32s ease-out}
+@keyframes fam-pop {from {transform:translateY(5px);opacity:.55}}
+.fam-lane {padding:14px;margin:10px 0;border:1px solid var(--line);border-radius:14px}
+.fam-lane.mine {background:#f1f0ff;border-color:#aca4eb}
+.fam-lane .fam-track {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin:8px 0}
+.fam-track i {height:19px;background:#e1e5ef;border-radius:5px;text-align:center;line-height:19px;font-style:normal}
+.fam-track .correct {background:#ffe08b;color:#764700}
+.fam-track .miss,.fam-track .skip,.fam-track .sent {background:#c2c5ec}
+.fam-finish svg {color:#ae6b05;fill:#ffe18c}
+.fam-review>div {margin-top:15px;padding-top:14px}
+.fam-review form {margin:10px 0}
+.fam-review form .btn {flex:none}
+@media(max-width:620px){
+ .safari-banner {padding:20px 18px 0;display:block;overflow:hidden}
+ .safari-banner>div{padding-bottom:19px}
+ .safari-banner p{max-width:none;font-size:.93rem}
+ .safari-banner .btn {margin-top:24px;max-width:65%;padding-inline:10px}
+ .safari-art {width:39%;position:absolute;bottom:0;right:-3%;z-index:-1}
+ .fam-setup,.fam-card,.fam-history{padding:17px}
+ .fam-pick,.fam-fields{grid-template-columns:1fr}
+ .invite-watch .btn{margin-left:0;width:100%}
+ .fam-goal {padding-inline:15px}
+ .fam-room .fam-game {gap:12px}
+}
+@media(prefers-reduced-motion:reduce){.fam-sky span,.fam-feedback{transition:none;animation:none}}
