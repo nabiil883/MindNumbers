@@ -1,4 +1,5 @@
 "use client";
+import { MatchPractice, type PracticeActions } from "./MatchPractice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Check,
@@ -106,11 +107,13 @@ export function RaceRoom({
   back,
   openRace,
   onFinish,
+  practice,
 }: {
   id: string;
   back: () => void;
   openRace: (id: string) => void;
   onFinish: () => void;
+  practice: PracticeActions;
 }) {
   const [match, setMatch] = useState<MatchView | null>(null);
   const [now, setNow] = useState(0);
@@ -582,6 +585,7 @@ export function RaceRoom({
           </div>
         )}
       </section>
+      <MatchPractice match={match} actions={practice} />
       {match.review &&
         (match.comparison ? (
           <RaceReview
