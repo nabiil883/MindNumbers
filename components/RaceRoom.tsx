@@ -6,6 +6,7 @@ import {
   Flag,
   Minus,
   Radio,
+  RotateCcw,
   Timer,
   Trophy,
   X,
@@ -18,7 +19,9 @@ import {
 } from "../lib/arena-model";
 import { answer, parseAnswer, prompt, right, type Entry } from "../lib/maths";
 import { stageLabel } from "../lib/progression";
-import { arenaApi } from "../lib/arena-client";
+import { ArenaError, arenaApi, startRace } from "../lib/arena-client";
+import { Copy } from "./Widgets";
+import { RaceReview } from "./RaceReview";
 
 const formatClock = (seconds: number) =>
   Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
@@ -101,10 +104,12 @@ export function AnswerReview({ entries }: { entries: Entry[] }) {
 export function RaceRoom({
   id,
   back,
+  openRace,
   onFinish,
 }: {
   id: string;
   back: () => void;
+  openRace: (id: string) => void;
   onFinish: () => void;
 }) {
   const [match, setMatch] = useState<MatchView | null>(null);
@@ -117,34 +122,43 @@ export function RaceRoom({
   const current = useRef<MatchView | null>(null);
   const writing = useRef(false);
   const version = useRef(0);
-  const syncTime = useRef(0);
+  // Anchor the display to the fastest round trip. A delayed poll must never
+  // put time back on the clock. The server still decides which answers count.
+  const timing = useRef({ offset: 0, best: Infinity });
+  const readTime = useCallback(
+    () => performance.now() + timing.current.offset,
+    [],
+  );
   const apply = useCallback(
-    (m: MatchView) => {
+    (m: MatchView, requested: number) => {
       if (!m.clock) return;
       const prior = current.current;
       current.current = m;
-      syncTime.current = performance.now();
-      setNow(m.clock.now);
+      const received = performance.now();
+      const latency = received - requested;
+      const sample = m.clock.now - received + latency / 2;
+      const last = timing.current;
+      if (latency < last.best)
+        timing.current = { offset: sample, best: latency };
+      setNow((previous) => Math.max(previous, m.clock!.now, readTime()));
       setMatch(m);
       setOffline(false);
       if (m.mine !== prior?.mine) setTyped("");
       if (m.clock.done && !prior?.clock?.done && m.mine > 0) onFinish();
     },
-    [onFinish],
+    [onFinish, readTime],
   );
 
   const refresh = useCallback(async () => {
     if (writing.current || document.hidden) return;
     const request = ++version.current;
+    const requested = performance.now();
     try {
       const m = await arenaApi<MatchView>("?race=" + id);
-      if (request === version.current) apply(m);
+      if (request === version.current) apply(m, requested);
     } catch (e) {
       if (request !== version.current) return;
-      if (
-        e instanceof Error &&
-        e.message.includes("invitation was cancelled")
-      ) {
+      if (e instanceof ArenaError && [401, 403, 404].includes(e.status)) {
         setError(e.message);
         setMatch(null);
         current.current = null;
@@ -196,11 +210,11 @@ export function RaceRoom({
   useEffect(() => {
     if (!running) return;
     const timer = window.setInterval(() => {
-      const server = current.current?.clock?.now;
-      if (server) setNow(server + performance.now() - syncTime.current);
+      const time = readTime();
+      setNow((previous) => Math.max(previous, time));
     }, 100);
     return () => clearInterval(timer);
-  }, [running]);
+  }, [running, readTime]);
   const needBoundaryUpdate =
     !!start &&
     !before &&
@@ -226,6 +240,7 @@ export function RaceRoom({
     setBusy(true);
     setError("");
     try {
+      const requested = performance.now();
       const m = await arenaApi<MatchView>("", {
         action,
         id,
@@ -236,11 +251,31 @@ export function RaceRoom({
         back();
         return;
       }
-      apply(m);
+      apply(m, requested);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Please try again.");
+      if (e instanceof ArenaError && (e.status === 0 || e.status >= 500))
+        setOffline(true);
+      else setError(e instanceof Error ? e.message : "Please try again.");
     } finally {
       writing.current = false;
+      setBusy(false);
+    }
+  }
+  async function rematch() {
+    if (!match?.clock || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await startRace(
+        match.peerCode,
+        match.clock.mode,
+        match.clock.seconds,
+        match.level,
+      );
+      openRace(result.id);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not start the rematch.");
+    } finally {
       setBusy(false);
     }
   }
@@ -253,7 +288,7 @@ export function RaceRoom({
     <>
       {offline && (
         <p className="arena-error" role="status">
-          Reconnecting… The clock keeps running.{" "}
+          Reconnecting… An active timer keeps running.{" "}
           <button className="text-btn" onClick={refresh}>
             Retry
           </button>
@@ -291,6 +326,19 @@ export function RaceRoom({
       ? "Ready"
       : "Getting ready";
   const question = match.current;
+  const gap = match.myScore - (activity?.peerPoints ?? 0);
+  const leader =
+    gap > 0
+      ? "You lead by " + gap
+      : gap < 0
+        ? match.name + " leads by " + Math.abs(gap)
+        : "Level on points";
+  const remainingFraction = start
+    ? Math.min(
+        1,
+        Math.max(0, (start + duration * 1000 - now) / (duration * 1000)),
+      )
+    : 1;
   const tiedOnPoints =
     ended && match.myScore === match.theirScore && match.myScore > 0;
   return (
@@ -332,6 +380,16 @@ export function RaceRoom({
                   : formatClock(remaining)}
           </strong>
         </div>
+        {running && !before && (
+          <div className="race-time-track" aria-hidden="true">
+            <div style={{ transform: "scaleX(" + remainingFraction + ")" }} />
+          </div>
+        )}
+        {activity && running && !before && (
+          <div className="race-leader" role="status">
+            {leader}
+          </div>
+        )}
         {activity ? (
           <div className="race-lanes">
             <Lane
@@ -377,8 +435,11 @@ export function RaceRoom({
             </h2>
             {tiedOnPoints && (
               <p>
-                Time to the tying score · You {secondsLabel(clock.mineAt)} ·{" "}
-                {match.name} {secondsLabel(clock.theirsAt!)}
+                You reached {match.myScore} in {secondsLabel(clock.mineAt)} and{" "}
+                {match.name} in {secondsLabel(clock.theirsAt!)}.{" "}
+                {clock.mineAt === clock.theirsAt
+                  ? "The times were identical."
+                  : "The faster time broke the tie."}
               </p>
             )}
             <p>
@@ -387,9 +448,15 @@ export function RaceRoom({
                 ? matchSize - match.mine + " unanswered when time ran out."
                 : ""}
             </p>
-            <button className="btn blue" onClick={back}>
-              View scoreboard
-            </button>
+            <div className="race-actions">
+              <button className="btn blue" disabled={busy} onClick={rematch}>
+                <RotateCcw size={17} />
+                Rematch
+              </button>
+              <button className="btn light" disabled={busy} onClick={back}>
+                View scoreboard
+              </button>
+            </div>
           </div>
         ) : !start ? (
           <div className="race-message">
@@ -412,18 +479,28 @@ export function RaceRoom({
             <p>
               Eight questions. Most correct wins. If points are tied, the first
               to reach that score on their clock wins. The timer keeps running
-              if you leave.
+              if you leave. Afterwards you can compare times on each question.
             </p>
-            {!clock.ready && (
-              <button
-                className="btn blue"
-                disabled={busy}
-                onClick={() => send("ready")}
-              >
-                <Flag size={17} />
-                {live ? "Ready" : "Start my turn"}
-              </button>
-            )}
+            <div className="race-actions">
+              {!clock.ready && (
+                <button
+                  className="btn blue"
+                  disabled={busy}
+                  onClick={() => send("ready")}
+                >
+                  <Flag size={17} />
+                  {live ? "Ready" : "Start my turn"}
+                </button>
+              )}
+              <Copy
+                label="Copy race link"
+                value={window.location.origin + "/#arena/race/" + id}
+              />
+            </div>
+            <small>
+              Share the link with {match.name}. Only the two players can open
+              this race.
+            </small>
             {clock.canCancel && (
               <button
                 className="text-btn"
@@ -505,7 +582,16 @@ export function RaceRoom({
           </div>
         )}
       </section>
-      {match.review && <AnswerReview entries={match.review} />}
+      {match.review &&
+        (match.comparison ? (
+          <RaceReview
+            rows={match.comparison}
+            entries={match.review}
+            peer={match.name}
+          />
+        ) : (
+          <AnswerReview entries={match.review} />
+        ))}
     </div>
   );
 }
