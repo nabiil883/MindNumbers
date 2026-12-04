@@ -2,6 +2,9 @@ import { z } from "zod";
 import { matchDeck, type RaceMark } from "./arena-model";
 import {
   capacity,
+  cleanNickname,
+  validNickname,
+  type Access,
   quarter,
   day,
   littleDeck,
@@ -17,6 +20,7 @@ type Player = {
   owner: string | null;
   guest: string | null;
   name: string;
+  nickname?: string;
   animal: number;
   level: number;
   ready: boolean;
@@ -32,11 +36,20 @@ type Room = Settings & {
   opened: number;
   seed: string;
   players: Player[];
+  access?: Access;
+  removed?: string[];
 };
 type Row = { id: string; revision: number; data: string };
 const uuid = z.string().uuid(),
   level = z.number().int().min(-1).max(6);
+const access = z.enum(["instant", "approval", "closed"]);
+const nickname = z
+  .string()
+  .max(60)
+  .transform(cleanNickname)
+  .refine(validNickname);
 const create = z.object({
+  access: access.default("approval"),
   action: z.literal("familyCreate"),
   mode: z.enum(["live", "timed", "classic"]),
   team: z.boolean(),
@@ -53,7 +66,7 @@ const command = z.discriminatedUnion("action", [
   z.object({
     action: z.enum([
       "familyView",
-      "familyJoin",
+
       "familyExtend",
       "familyCancel",
       "familyStart",
@@ -62,6 +75,13 @@ const command = z.discriminatedUnion("action", [
     ]),
     id: uuid,
   }),
+  z.object({
+    action: z.literal("familyJoin"),
+    id: uuid,
+    nickname: nickname.default(""),
+  }),
+  z.object({ action: z.literal("familyNickname"), id: uuid, nickname }),
+  z.object({ action: z.literal("familyAccess"), id: uuid, access }),
   z.object({
     action: z.literal("familyReady"),
     id: uuid,
@@ -158,6 +178,7 @@ function card(r: Room, p: Player, now: number): Card {
     seconds: r.seconds,
     level: r.level,
     host: r.players[0] === p,
+    access: r.access ?? "approval",
     count: r.players.filter((x) => !x.pending).length,
     mineDone: done(r, p, now),
     phase: !r.opened
@@ -193,6 +214,7 @@ function view(
         id: x.id,
         animal: x.animal,
         name: host || mine ? x.name : "",
+        nickname: x.nickname ?? "",
         guest: !!x.guest,
         level: x.level,
         pending: x.pending,
@@ -213,7 +235,8 @@ function view(
     revision,
     me: p?.id ?? "",
     pending: !!p?.pending,
-    canJoin: !p && !r.opened && r.players.length < capacity,
+    canJoin:
+      !p && !r.opened && r.access !== "closed" && r.players.length < capacity,
     start: p?.start ?? 0,
     end: p ? end(r, p) : r.deadline,
     current: p ? current(r, p, now) : null,
@@ -327,6 +350,7 @@ async function make(db: DB, owner: string, input: unknown) {
     deadline = now + (mode === "live" ? quarter : 7 * day);
   const r: Room = {
     id: crypto.randomUUID(),
+    access: parsed.data.access,
     created: now,
     deadline,
     opened: 0,
@@ -398,21 +422,40 @@ export async function familyAction(db: DB, actor: Actor, input: unknown) {
     );
     const host = !!p && p === r.players[0];
     if (!p && (!actor.guest || !lobby)) return gone();
+    if (actor.guest && r.removed?.includes(actor.guest))
+      return fail("The host removed this place. Ask them for a new game.", 403);
     if (a.action === "familyView" || (a.action === "familyJoin" && p)) {
       if (p) await saveScores(db, row, r, now);
       return reply(view(r, p, now, row.revision));
     }
+    if (
+      (a.action === "familyJoin" || a.action === "familyNickname") &&
+      a.nickname &&
+      r.players.some(
+        (x) =>
+          x !== p && x.nickname?.toLowerCase() === a.nickname.toLowerCase(),
+      )
+    )
+      return fail("That nickname is taken. Try another or use your animal.");
     if (a.action === "familyJoin" && actor.guest && lobby) {
+      if (r.access === "closed")
+        return fail("The host has closed guest entry.");
       if (r.players.length >= capacity)
         return fail("This room is full. Ask the host to free a place.");
       let animal = 0;
       while (r.players.some((x) => x.animal === animal)) animal++;
       p = player(null, actor.guest, "", animal, r.level);
+      p.nickname = a.nickname;
+      p.pending = r.access !== "instant";
       r.players.push(p);
     } else if (!p) return gone();
     else if (a.action === "familyLeave" && !host && lobby)
       r.players = r.players.filter((x) => x !== p);
-    else if (p.pending) return fail("Wait for the host to let you in.", 403);
+    else if (a.action === "familyNickname" && lobby) {
+      p.nickname = a.nickname;
+    } else if (a.action === "familyAccess" && host && lobby) {
+      r.access = a.access;
+    } else if (p.pending) return fail("Wait for the host to let you in.", 403);
     else if (a.action === "familyCancel" && host && lobby) {
       const res = await db
         .prepare("DELETE FROM family_rooms WHERE id=? AND revision=?")
@@ -430,7 +473,10 @@ export async function familyAction(db: DB, actor: Actor, input: unknown) {
       const target = r.players.find((x) => x.id === a.seat);
       if (!target || target === p) return fail("That place has changed.");
       if (a.action === "familyAllow") target.pending = false;
-      else r.players = r.players.filter((x) => x !== target);
+      else {
+        if (target.guest) (r.removed ??= []).push(target.guest);
+        r.players = r.players.filter((x) => x !== target);
+      }
     } else if (
       a.action === "familyReady" &&
       (lobby || (r.team && !p.start && r.mode !== "live" && !done(r, p, now)))

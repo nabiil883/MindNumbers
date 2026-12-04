@@ -107,12 +107,16 @@ export function RaceRoom({
   id,
   back,
   openRace,
+  openFamily,
+  results,
   onFinish,
   practice,
 }: {
   id: string;
   back: () => void;
   openRace: (id: string) => void;
+  openFamily: (id: string) => void;
+  results: () => void;
   onFinish: () => void;
   practice: PracticeActions;
 }) {
@@ -470,7 +474,7 @@ export function RaceRoom({
                 <RotateCcw size={17} />
                 Rematch
               </button>
-              <button className="btn light" disabled={busy} onClick={back}>
+              <button className="btn light" disabled={busy} onClick={results}>
                 View scoreboard
               </button>
             </div>
@@ -510,14 +514,49 @@ export function RaceRoom({
                 </button>
               )}
               <Copy
-                label="Copy race link"
+                label="Copy signed-in race link"
                 value={window.location.origin + "/#arena/race/" + id}
               />
             </div>
-            <small>
-              Share the link with {match.name}. Only the two players can open
-              this race.
-            </small>
+            <small>This link requires {match.name} to sign in.</small>
+            {clock.canCancel && (
+              <details className="other-invite">
+                <summary>Need a guest link instead?</summary>
+                <p>
+                  Create a separate game with the same difficulty and timer.
+                  Guests can join instantly without an account. This private
+                  invitation stays open until cancelled or expired.
+                </p>
+                <button
+                  className="btn light"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    setError("");
+                    try {
+                      const r = await arenaApi<{ id: string }>("", {
+                        action: "familyCreate",
+                        mode: clock.mode,
+                        team: false,
+                        level: match.level,
+                        seconds: duration,
+                        codes: [],
+                        access: "instant",
+                      });
+                      openFamily(r.id);
+                    } catch (e) {
+                      setError(
+                        e instanceof Error ? e.message : "Please try again.",
+                      );
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Create separate guest game
+                </button>
+              </details>
+            )}
             {clock.canCancel && (
               <button
                 className="text-btn"

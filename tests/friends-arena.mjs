@@ -362,6 +362,62 @@ try {
     return data;
   };
   const see = (u) => play(u, "familyView");
+  const original = room;
+  room = (
+    await ok(alice, "/arena", {
+      action: "familyCreate",
+      mode: "live",
+      codes: [],
+      team: true,
+      seconds: 120,
+      level: 1,
+      access: "instant",
+    })
+  ).id;
+  assert.equal((await see(0)).access, "instant");
+  const instant = await play(0, "familyJoin", { nickname: "  Blue   Sky  " });
+  assert.equal(instant.pending, false);
+  assert.equal(instant.players[1].nickname, "Blue Sky");
+  assert.equal(instant.players[0].name, "");
+  assert.equal(
+    (await sendFamily(1, "familyJoin", { nickname: "blue sky" }))[0],
+    409,
+  );
+  assert.equal(
+    (await sendFamily(1, "familyJoin", { nickname: "1234567890" }))[0],
+    400,
+  );
+  assert.equal(
+    (await sendFamily(1, "familyJoin", { nickname: "a".repeat(21) }))[0],
+    400,
+  );
+  await play(alice, "familyNickname", { nickname: "Coach" });
+  await play(0, "familyNickname", { nickname: "نور" });
+  assert.deepEqual(
+    (await see(0)).players.map((x) => x.nickname),
+    ["Coach", "نور"],
+  );
+  assert.equal((await ok(alice, "/arena")).profile.name, a.profile.name);
+  assert.equal(
+    (await sendFamily(0, "familyAccess", { access: "instant" }))[0],
+    403,
+  );
+  await play(alice, "familyAccess", { access: "closed" });
+  assert.equal((await see(1)).canJoin, false);
+  assert.equal((await sendFamily(1, "familyJoin"))[0], 409);
+  assert.equal((await see(0)).me, instant.me);
+  await play(alice, "familyAccess", { access: "approval" });
+  const waitingGuest = await play(1, "familyJoin");
+  assert.ok(waitingGuest.pending);
+  assert.equal(waitingGuest.players.length, 1);
+  await play(alice, "familyRemove", { seat: waitingGuest.me });
+  await play(alice, "familyAccess", { access: "instant" });
+  assert.equal((await sendFamily(1, "familyJoin"))[0], 403);
+  await play(alice, "familyCancel");
+  room = original;
+  console.log(
+    "PASS instant and approved guest entry, lock, nickname validation, multilingual names, account separation and removal.",
+  );
   assert.equal((await ok(bob, "/arena")).families[0].id, room);
   assert.equal((await sendFamily(other, "familyView"))[0], 404);
   const expiry = (await see(alice)).deadline;
@@ -467,7 +523,7 @@ try {
   room = (await family("live", true, [])).id;
   const waiting = await play(0, "familyJoin");
   await play(alice, "familyRemove", { seat: waiting.me });
-  assert.equal((await see(0)).me, "");
+  assert.equal((await sendFamily(0, "familyView"))[0], 403);
   await play(alice, "familyCancel");
   assert.equal((await sendFamily(0, "familyView"))[0], 404);
   console.log(

@@ -26,6 +26,17 @@ export const modes = {
   timed: "Timed turns",
   classic: "Relaxed play",
 };
+export const accessOptions = {
+  instant: "Join instantly",
+  approval: "Ask me first",
+  closed: "Close guest entry",
+} as const;
+export type Access = keyof typeof accessOptions;
+export const cleanNickname = (s: string) =>
+  s.normalize("NFC").trim().replace(/ +/g, " ");
+export const validNickname = (s: string) =>
+  !s ||
+  (s.length <= 20 && /^[\p{L}\p{M}\p{N} '’-]+$/u.test(s) && /\p{L}/u.test(s));
 export type Settings = {
   mode: keyof typeof modes;
   team: boolean;
@@ -40,12 +51,14 @@ export type Card = Settings & {
   phase: "lobby" | "playing" | "finished";
   count: number;
   host: boolean;
+  access: Access;
   mineDone: boolean;
 };
 export type Seat = {
   id: string;
   animal: number;
   name: string;
+  nickname: string;
   level: number;
   ready: boolean;
   done: boolean;
