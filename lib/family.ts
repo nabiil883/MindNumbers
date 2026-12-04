@@ -37,7 +37,27 @@ export const cleanNickname = (s: string) =>
 export const validNickname = (s: string) =>
   !s ||
   (s.length <= 20 && /^[\p{L}\p{M}\p{N} '’-]+$/u.test(s) && /\p{L}/u.test(s));
+export const sides = [0, 1] as const;
+export type Side = (typeof sides)[number];
+export type TeamNames = [string, string];
+export const defaultTeams: TeamNames = ["Suns", "Moons"];
+export function validTeams(names: TeamNames) {
+  return (
+    names.every((n) => !!n && validNickname(n)) &&
+    names[0].toLowerCase() !== names[1].toLowerCase()
+  );
+}
+export function gameName(game: Settings) {
+  return game.teams ? "Team up" : game.team ? "Star Safari" : "Family race";
+}
+export function teamsFilled(players: { side?: Side | null }[]) {
+  return (
+    players.every((p) => p.side != null) &&
+    sides.every((s) => players.some((p) => p.side === s))
+  );
+}
 export type Settings = {
+  teams?: TeamNames;
   mode: keyof typeof modes;
   team: boolean;
   level: number;
@@ -55,6 +75,8 @@ export type Card = Settings & {
   mineDone: boolean;
 };
 export type Seat = {
+  side: Side | null;
+  captain: boolean;
   id: string;
   animal: number;
   name: string;
@@ -71,6 +93,8 @@ export type Seat = {
   question: Problem | null;
 };
 export type FamilyView = Card & {
+  waitingApproval: boolean;
+  standings: { totals: [number, number]; leader: Side | null } | null;
   me: string;
   players: Seat[];
   start: number;

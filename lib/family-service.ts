@@ -2,6 +2,10 @@ import { z } from "zod";
 import { matchDeck, type RaceMark } from "./arena-model";
 import {
   capacity,
+  defaultTeams,
+  teamsFilled,
+  validTeams,
+  type Side,
   cleanNickname,
   validNickname,
   type Access,
@@ -16,6 +20,8 @@ import {
 import { allowed, right, utcDay, type Entry, type Session } from "./maths";
 type DB = Pick<D1Database, "prepare" | "batch">;
 type Player = {
+  side?: Side;
+  captain?: boolean;
   id: string;
   owner: string | null;
   guest: string | null;
@@ -48,7 +54,10 @@ const nickname = z
   .max(60)
   .transform(cleanNickname)
   .refine(validNickname);
+const side = z.union([z.literal(0), z.literal(1)]);
+const teams = z.tuple([nickname, nickname]).refine(validTeams);
 const create = z.object({
+  teams: teams.optional(),
   access: access.default("approval"),
   action: z.literal("familyCreate"),
   mode: z.enum(["live", "timed", "classic"]),
@@ -80,12 +89,26 @@ const command = z.discriminatedUnion("action", [
     id: uuid,
     nickname: nickname.default(""),
   }),
+  z.object({
+    action: z.literal("familySide"),
+    id: uuid,
+    side,
+    seat: uuid.optional(),
+  }),
+  z.object({
+    action: z.literal("familyCaptain"),
+    id: uuid,
+    side,
+    seat: uuid.nullable(),
+  }),
+  z.object({ action: z.literal("familyTeamNames"), id: uuid, teams }),
   z.object({ action: z.literal("familyNickname"), id: uuid, nickname }),
   z.object({ action: z.literal("familyAccess"), id: uuid, access }),
   z.object({
     action: z.literal("familyReady"),
     id: uuid,
     ready: z.boolean(),
+    side: side.nullish(),
     level,
     animal: z
       .number()
@@ -175,6 +198,7 @@ function card(r: Room, p: Player, now: number): Card {
     deadline: r.deadline,
     mode: r.mode,
     team: r.team,
+    teams: r.teams,
     seconds: r.seconds,
     level: r.level,
     host: r.players[0] === p,
@@ -187,6 +211,18 @@ function card(r: Room, p: Player, now: number): Card {
         ? "finished"
         : "playing",
   };
+}
+// Compare exact averages. Rounding is for display only, including in close finishes.
+function standings(r: Room): FamilyView["standings"] {
+  const totals: [number, number] = [0, 0],
+    sizes = [0, 0];
+  for (const p of r.players) {
+    if (p.side == null) return null;
+    totals[p.side] += score(p).points;
+    sizes[p.side]++;
+  }
+  const diff = totals[0] * sizes[1] - totals[1] * sizes[0];
+  return { totals, leader: diff === 0 ? null : diff > 0 ? 0 : 1 };
 }
 function view(
   r: Room,
@@ -212,6 +248,8 @@ function view(
       ).length;
       return {
         id: x.id,
+        side: x.side ?? null,
+        captain: !!x.captain,
         animal: x.animal,
         name: host || mine ? x.name : "",
         nickname: x.nickname ?? "",
@@ -229,6 +267,13 @@ function view(
     });
   return {
     ...base,
+    // The invitation page can advertise team play without revealing custom names.
+    teams: limited && r.teams ? defaultTeams : r.teams,
+    waitingApproval: !limited && r.players.some((x) => x.pending),
+    standings:
+      !limited && r.teams && r.opened && (finished || r.mode === "live")
+        ? standings(r)
+        : null,
     host,
     mineDone: !!p && base.mineDone,
     players,
@@ -356,7 +401,8 @@ async function make(db: DB, owner: string, input: unknown) {
     opened: 0,
     seed: crypto.randomUUID(),
     players,
-    team,
+    teams: parsed.data.teams,
+    team: parsed.data.teams ? true : team,
     level,
     mode,
     seconds,
@@ -477,20 +523,60 @@ export async function familyAction(db: DB, actor: Actor, input: unknown) {
         if (target.guest) (r.removed ??= []).push(target.guest);
         r.players = r.players.filter((x) => x !== target);
       }
+    } else if (r.teams && lobby && host && a.action === "familyTeamNames") {
+      r.teams = a.teams;
+    } else if (r.teams && lobby && a.action === "familySide") {
+      if (!host && a.seat && a.seat !== p.id)
+        return fail("Only the host can help another player choose.", 403);
+      const target = a.seat ? r.players.find((x) => x.id === a.seat) : p;
+      if (!target || target.pending)
+        return fail("Choose a player in the lobby.");
+      if (target.side !== a.side) {
+        target.side = a.side;
+        target.ready = false;
+        // Never grant start rights to a guest just because they joined first.
+        target.captain =
+          target === r.players[0] &&
+          !r.players.some(
+            (x) => x !== target && x.side === a.side && x.captain,
+          );
+      }
+    } else if (r.teams && lobby && host && a.action === "familyCaptain") {
+      if (
+        a.seat &&
+        !r.players.some(
+          (x) => x.id === a.seat && !x.pending && x.side === a.side,
+        )
+      )
+        return fail("Choose someone already on this team.");
+      for (const x of r.players)
+        if (x.side === a.side) x.captain = x.id === a.seat;
     } else if (
       a.action === "familyReady" &&
       (lobby || (r.team && !p.start && r.mode !== "live" && !done(r, p, now)))
     ) {
       if (r.players.some((x) => x !== p && x.animal === a.animal))
         return fail("Someone has that animal. Pick another.");
+      if (r.teams && a.ready && p.side == null)
+        return fail("Choose your team first.");
+      if (r.teams && a.ready && a.side !== p.side)
+        return fail("Your team changed. Check your side and tap ready again.");
       p.animal = a.animal;
       p.level = r.team ? a.level : r.level;
       p.ready = a.ready;
-    } else if (a.action === "familyStart" && host && lobby) {
+    } else if (
+      a.action === "familyStart" &&
+      (host || (r.teams && p.captain)) &&
+      lobby
+    ) {
       if (r.players.some((x) => x.pending))
         return fail("Accept or remove the waiting guests first.");
       if (r.players.length < 2)
         return fail("Invite at least one other player.");
+      if (r.teams && !teamsFilled(r.players))
+        return fail(
+          "Everyone needs a team, with at least one player on each side.",
+        );
       if (r.mode === "live" && r.players.some((x) => !x.ready))
         return fail("Wait for everyone to be ready or remove absent players.");
       r.opened = now;
