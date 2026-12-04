@@ -358,6 +358,7 @@ function WorkedExample({
 }
 
 export function LessonPage({
+  guide,
   reason,
   l,
   guest,
@@ -380,6 +381,7 @@ export function LessonPage({
   record: (e: Entry) => void;
   back: () => void;
   start: (count?: number) => void;
+  guide: () => void;
   reason: () => void;
   recall: () => void;
   resources: () => void;
@@ -400,6 +402,9 @@ export function LessonPage({
       </div>
       <h1>{l.title}</h1>
       <p className="lesson-intro">{l.use}</p>
+      <button className="btn blue gc-lesson" onClick={guide}>
+        Teach me step by step <ArrowRight size={16} />
+      </button>
       <button className="text-btn lesson-reason" onClick={reason}>
         Spot the mistake <ArrowRight size={16} />
       </button>
