@@ -3,7 +3,6 @@ import { useState } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
-  Bell,
   BookMarked,
   BookOpen,
   ChevronLeft,
@@ -19,11 +18,10 @@ import {
   lessons,
   lessonBrief,
   lessonDeck,
-  stages,
   type Lesson,
   type BookId,
 } from "../lib/curriculum";
-import { lessonState, type Plan, nextLessonFor } from "../lib/study-plan";
+import { lessonState, type Plan } from "../lib/study-plan";
 import {
   answer,
   parseAnswer,
@@ -116,6 +114,7 @@ import { levels } from "../lib/maths";
 import { stageLabel } from "../lib/progression";
 import { guides } from "../lib/teaching";
 export function Academy({
+  reasoning,
   data,
   now,
   open,
@@ -124,6 +123,7 @@ export function Academy({
   changeLevel,
 }: {
   level: number;
+  reasoning: React.ReactNode;
   changeLevel: (n: number) => void;
   data: Session[];
   now: number;
@@ -172,6 +172,7 @@ export function Academy({
           <div className="paper-rule" />
         </div>
       </section>
+      {reasoning}
       <div className="section-heading">
         <h2>Lessons</h2>
         <span className="small muted">
@@ -357,6 +358,7 @@ function WorkedExample({
 }
 
 export function LessonPage({
+  reason,
   l,
   guest,
   data,
@@ -378,6 +380,7 @@ export function LessonPage({
   record: (e: Entry) => void;
   back: () => void;
   start: (count?: number) => void;
+  reason: () => void;
   recall: () => void;
   resources: () => void;
 }) {
@@ -397,6 +400,9 @@ export function LessonPage({
       </div>
       <h1>{l.title}</h1>
       <p className="lesson-intro">{l.use}</p>
+      <button className="text-btn lesson-reason" onClick={reason}>
+        Spot the mistake <ArrowRight size={16} />
+      </button>
       <div className="lesson-switch" role="group" aria-label="Lesson depth">
         <button aria-pressed={!deep} onClick={() => setDeep(false)}>
           <BookOpen size={17} />
@@ -626,7 +632,9 @@ export function Reminders({ origin }: { origin: string }) {
     recurrence +
     " at " +
     prefs.time +
-    " " + timeZone + " time. Check for an existing task with this name and update it if it already exists. When it runs, remind me to spend five minutes practising. Include this clickable return link: " +
+    " " +
+    timeZone +
+    " time. Check for an existing task with this name and update it if it already exists. When it runs, remind me to spend five minutes practising. Include this clickable return link: " +
     origin +
     "/#practice. If NumberSense is connected, read my latest coaching brief and suggest one drill based on my actual answers. Otherwise invite me to open my recommended drill. Confirm the schedule.";
   const [hours, minutes] = prefs.time.split(":");
@@ -634,8 +642,8 @@ export function Reminders({ origin }: { origin: string }) {
     <section className="panel content reminder-panel" id="reminder">
       <h2>Choose when to come back</h2>
       <p>
-        Choose your practice days. Copy the request and send it in ChatGPT.
-        Your reminder is active once ChatGPT confirms the schedule.
+        Choose your practice days. Copy the request and send it in ChatGPT. Your
+        reminder is active once ChatGPT confirms the schedule.
       </p>
       <fieldset>
         <legend>Practice days</legend>

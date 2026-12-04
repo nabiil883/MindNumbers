@@ -425,3 +425,4 @@ console.log(
 );
 
 await import("./adaptive-tutor.mjs");
+await import("./reasoning.mjs");

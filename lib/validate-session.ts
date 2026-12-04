@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Entry } from "./maths";
+import { lessonById } from "./curriculum";
 import { placementStep } from "./progression";
 const operation = z.enum(["add", "sub", "mul", "div", "pct", "sq", "root"]);
 const number = z.number().finite().min(0).max(1000000);
@@ -21,6 +22,7 @@ export const validSession = z
       "custom",
       "focus",
       "tutor",
+      "reason",
       "sprint",
       "review",
       "coach",
@@ -35,6 +37,18 @@ export const validSession = z
       scale: z.literal(2).optional(),
       lessonId: z.string().max(40).optional(),
       focus: problem.optional(),
+      reason: z
+        .object({
+          lesson: z.string().max(40),
+          source: problem,
+          wrong: z.number().int().min(0).max(2),
+          picked: z.number().int().min(0).max(2),
+          choice: z.number().int().min(0).max(2),
+          repair: z.number().finite().min(-1e9).max(1e9).nullable(),
+          helped: z.boolean(),
+          reflection: z.string().max(400).optional(),
+        })
+        .optional(),
       duration: z.number().int().min(0).max(120),
     }),
     day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -67,6 +81,24 @@ export const validSession = z
         ))
     )
       ctx.addIssue({ code: "custom", message: "Invalid adaptive round." });
+    if (round.mode === "reason" || round.cfg.reason) {
+      const r = round.cfg.reason,
+        l = lessonById(r?.lesson);
+      if (
+        round.mode !== "reason" ||
+        !r ||
+        !l ||
+        !round.complete ||
+        round.cfg.count !== 1 ||
+        round.entries.length !== 1 ||
+        round.cfg.level !== l.level ||
+        r.source.op !== l.op ||
+        round.entries[0].q.op !== l.op ||
+        round.entries[0].level !== l.level
+      ) {
+        ctx.addIssue({ code: "custom", message: "Invalid reasoning check." });
+      }
+    }
     if (round.mode !== "placement") return;
     const checked: Entry[] = [];
     for (const item of round.entries) {
