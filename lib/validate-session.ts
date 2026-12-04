@@ -1,3 +1,5 @@
+import { path, strategy, supported, submitted } from "./guide-maths";
+import { solved } from "./guide";
 import { z } from "zod";
 import type { Entry } from "./maths";
 import { lessonById } from "./curriculum";
@@ -22,6 +24,7 @@ export const validSession = z
       "custom",
       "focus",
       "tutor",
+      "guided",
       "reason",
       "sprint",
       "review",
@@ -37,6 +40,24 @@ export const validSession = z
       scale: z.literal(2).optional(),
       lessonId: z.string().max(40).optional(),
       focus: problem.optional(),
+      guided: z
+        .object({
+          skill: z.string().max(40),
+          source: problem,
+          course: z.boolean(),
+          recall: z.boolean(),
+          turns: z
+            .array(
+              z.object({
+                tries: z.array(z.string().min(1).max(96)).max(8),
+                help: z.number().int().min(0).max(2),
+                why: z.boolean().optional(),
+                shown: z.boolean(),
+              }),
+            )
+            .max(5),
+        })
+        .optional(),
       reason: z
         .object({
           lesson: z.string().max(40),
@@ -81,6 +102,46 @@ export const validSession = z
         ))
     )
       ctx.addIssue({ code: "custom", message: "Invalid adaptive round." });
+    if (round.mode === "guided" || round.cfg.guided) {
+      const g = round.cfg.guided,
+        e = round.entries[0],
+        l = lessonById(g?.skill);
+      const bad = () =>
+        ctx.addIssue({ code: "custom", message: "Invalid coaching session." });
+      if (
+        round.mode !== "guided" ||
+        !g ||
+        !round.complete ||
+        round.cfg.count !== 1 ||
+        round.entries.length !== 1 ||
+        !e ||
+        e.level !== round.cfg.level ||
+        !supported(g.source) ||
+        !supported(e.q) ||
+        e.q.op !== g.source.op ||
+        round.cfg.ops.length !== 1 ||
+        round.cfg.ops[0] !== e.q.op ||
+        (g.course
+          ? !l || l.level !== round.cfg.level || l.op !== e.q.op
+          : g.skill !== strategy(g.source))
+      ) {
+        bad();
+        return;
+      }
+      const steps = g.recall ? [] : path(g.skill, g.source);
+      if (
+        g.turns.length !== steps.length ||
+        g.turns.some(
+          (t, i) =>
+            !solved(steps[i], t) ||
+            t.tries.some((x) => {
+              const v = submitted(x);
+              return "error" in v && !v.mismatch;
+            }),
+        )
+      )
+        bad();
+    }
     if (round.mode === "reason" || round.cfg.reason) {
       const r = round.cfg.reason,
         l = lessonById(r?.lesson);

@@ -36,6 +36,7 @@ export const modes = {
   duel: "Friend challenge",
   focus: "Match practice",
   tutor: "Adaptive tutor",
+  guided: "Step-by-step coaching",
   reason: "Spot the mistake",
   lesson: "Lesson practice",
 } as const;
@@ -47,6 +48,7 @@ export type Config = {
   duration: number;
   lessonId?: string;
   focus?: Problem;
+  guided?: import("./guide").Guided;
   reason?: import("./reasoning").ReasonRecord;
   scale?: number;
 };
