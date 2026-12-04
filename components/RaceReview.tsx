@@ -12,6 +12,7 @@ import {
   type Problem,
 } from "../lib/maths";
 
+import { QuestionHelp } from "./QuestionHelp";
 function Retry({ question, entry }: { question: Problem; entry?: Entry }) {
   const [value, setValue] = useState("");
   const [feedback, setFeedback] = useState("");
@@ -162,7 +163,12 @@ export function RaceReview({
               <Split mark={other?.mark} ms={other?.ms} />
               <ChevronDown size={17} aria-hidden="true" />
             </button>
-            {open === i && <Retry question={question} entry={entry} />}
+            {open === i && (
+              <>
+                <Retry question={question} entry={entry} />
+                <QuestionHelp q={question} attempt={entry} />
+              </>
+            )}
           </div>
         );
       })}

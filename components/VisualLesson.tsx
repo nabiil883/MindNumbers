@@ -31,6 +31,8 @@ import { examples, ideas, story } from "../lib/visual-lessons";
 import { readLocal, setLocal } from "../lib/local-practice";
 import { LessonBoard } from "./LessonBoard";
 import { LessonSources } from "./DeepLesson";
+import { QuestionHelp } from "./QuestionHelp";
+import { questionBrief } from "../lib/coaching";
 import { CoachLink } from "./StudyHandoff";
 
 const labels = ["See it", "Fill the gap", "Choose", "Apply"];
@@ -185,73 +187,89 @@ export function VisualLesson({
   function numeric(final: boolean) {
     const hint = final ? d.testHint : d.hint;
     return (
-      <form
-        className="vl-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit(false, Date.now());
-        }}
-      >
-        <label>
-          {final ? "Your final answer" : "Missing number"}
-          <input
-            inputMode={!final && l.id === "near-base" ? "text" : "decimal"}
-            autoComplete="off"
-            value={d.input}
-            onChange={(e) => {
-              if (final) lastTyped.current = Date.now();
-              update({ input: e.target.value });
-            }}
-            placeholder="Enter a number"
-          />
-        </label>
-        {error && <p role="alert">{error}</p>}
-        {hint && (
-          <p className="vl-note" role="status">
-            {final ? lessonMethod(l, d.test).hint : part.target.hint}
-          </p>
-        )}
-        {final && (
+      <>
+        <form
+          className="vl-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit(false, Date.now());
+          }}
+        >
           <label>
-            How did you work it out? (optional)
-            <textarea
-              rows={3}
-              maxLength={500}
-              placeholder="I chose this method because…"
-              value={d.note}
-              onChange={(e) => update({ note: e.target.value })}
+            {final ? "Your final answer" : "Missing number"}
+            <input
+              inputMode={!final && l.id === "near-base" ? "text" : "decimal"}
+              autoComplete="off"
+              value={d.input}
+              onChange={(e) => {
+                if (final) lastTyped.current = Date.now();
+                update({ input: e.target.value });
+              }}
+              placeholder="Enter a number"
             />
-            <small>
-              Saved with your result. You can compare your explanation with the
-              method afterwards.
-            </small>
           </label>
-        )}
-        <button className="btn blue">
-          {final ? "Finish lesson" : "Check my step"} <ArrowRight size={17} />
-        </button>
-        <div className="vl-tools">
-          {!hint && (
+          {error && <p role="alert">{error}</p>}
+          {hint && (
+            <p className="vl-note" role="status">
+              {final ? lessonMethod(l, d.test).hint : part.target.hint}
+            </p>
+          )}
+          {final && (
+            <label>
+              How did you work it out? (optional)
+              <textarea
+                rows={3}
+                maxLength={500}
+                placeholder="I chose this method because…"
+                value={d.note}
+                onChange={(e) => update({ note: e.target.value })}
+              />
+              <small>
+                Saved with your result. You can compare your explanation with
+                the method afterwards.
+              </small>
+            </label>
+          )}
+          <button className="btn blue">
+            {final ? "Finish lesson" : "Check my step"} <ArrowRight size={17} />
+          </button>
+          <div className="vl-tools">
+            {!hint && (
+              <button
+                type="button"
+                className="text-btn"
+                onClick={() =>
+                  update(final ? { testHint: true } : { hint: true })
+                }
+              >
+                <Lightbulb size={16} />
+                Give me a clue
+              </button>
+            )}
             <button
               type="button"
               className="text-btn"
-              onClick={() =>
-                update(final ? { testHint: true } : { hint: true })
-              }
+              onClick={() => submit(true, Date.now())}
             >
-              <Lightbulb size={16} />
-              Give me a clue
+              {final ? "Skip and see solution" : "Show the missing step"}
             </button>
-          )}
-          <button
-            type="button"
-            className="text-btn"
-            onClick={() => submit(true, Date.now())}
-          >
-            {final ? "Skip and see solution" : "Show the missing step"}
-          </button>
-        </div>
-      </form>
+          </div>
+        </form>
+        <QuestionHelp
+          q={final ? d.test : d.practice}
+          course={l}
+          words={
+            final
+              ? application(l, d.test)
+              : "I am filling in a missing step. " + part.target.ask
+          }
+          typed={d.input}
+          assist={() => {
+            clock.current = null;
+            update(final ? { testHint: true } : { hint: true });
+          }}
+        />
+      </>
     );
   }
   return (
@@ -490,6 +508,21 @@ export function VisualLesson({
               <p>{idea.notice}</p>
               <div className="vl-divider" />
             </div>
+          )}
+          {d.stage === 0 && (
+            <CoachLink
+              text={questionBrief(
+                demo,
+                l,
+                undefined,
+                "",
+                "Use this visual example. I am on step " +
+                  (d.step + 1) +
+                  " of 3.",
+                window.location.origin,
+              )}
+              label="Teach me in ChatGPT"
+            />
           )}
           <h3>Choose your next step</h3>
           <button className="vl-link" onClick={guide}>

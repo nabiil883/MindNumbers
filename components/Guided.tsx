@@ -56,6 +56,7 @@ import {
 } from "../lib/guide";
 import { studyLinks } from "../lib/study-links";
 import { readLocal, setLocal } from "../lib/local-practice";
+import { QuestionHelp } from "./QuestionHelp";
 import { CoachLink } from "./StudyHandoff";
 
 export type StartGuide = (request: Launch) => void;
@@ -800,6 +801,7 @@ export function GuideRoom({
                 Study mode if you want to discuss your reasoning.
               </p>
               <CoachLink
+                onOpen={() => turn({ help: Math.max(t.help, 1) })}
                 label="Preview my question"
                 text={[
                   "Coach me in British English. Wait for my answer after one question. Do not reveal the solution yet.",
@@ -818,6 +820,22 @@ export function GuideRoom({
           {!test && d.index > 0 && <Transcript g={d} limit={d.index} />}
         </div>
       </section>
+      <QuestionHelp
+        q={main}
+        course={d.course ? lessonById(d.skill) : undefined}
+        typed={d.input}
+        words={test ? "" : m.ask}
+        guide={false}
+        assist={
+          !test && done
+            ? undefined
+            : () => {
+                clock.current = null;
+                if (test) change({ hint: true });
+                else turn({ help: Math.max(t.help, 1) });
+              }
+        }
+      />
       <small className="gc-foot">
         {stored
           ? "You can leave and resume on this device. Finish to save your working and result."
