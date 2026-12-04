@@ -13,3 +13,11 @@ Guest practice stays in the current browser. Use separate browser profiles on sh
 ## Development
 
 Use Node 22.13 or later. Install from the lockfile. Run `npm run dev` for the Sites application, `npm run test:arena` for the multi-account tests, and `node scripts/build-netlify.mjs` for the standalone build. Production Sites hosting uses `.openai/hosting.json` and its D1 binding.
+
+## Family games
+
+Open Arena and choose Create family room. A signed-in host can invite ten other players, including existing friends and guests. Each player needs their own browser on a separate device. Invited friends open their Arena. Guests open the private link, request a place and show their animal and badge to the host. Only admit people you recognise. A guest can resume with the same link and browser. Guests use an animal alias and have no account or chat.
+
+Star Safari combines everyone's stars and lets players pick different levels. Family race gives everyone the same eight questions. Live games start on the host's signal after everyone is ready. Timed turns and relaxed games allow seven days after opening. Waiting live invitations can be extended by 15 minutes at a time. This never adds playing time.
+
+The server controls clocks, guest approval, scores and the room limit. A room revision serialises simultaneous changes. Played rooms are accessible for 30 days from opening. Expired room records are removed when another room is created. Guest and picture-choice rounds stay in family results. Signed-in typed rounds also count in individual practice. Apply the additive database migrations alongside this release. Run npm run test:arena for invitation, capacity, scoring, concurrency and guest tests.
