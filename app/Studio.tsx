@@ -103,6 +103,17 @@ import {
 } from "../lib/progression";
 import { StageProgress } from "../components/StageProgress";
 import { SprintComparison } from "../components/Sprints";
+import {
+  FocusResult,
+  RecallCard,
+  type PracticeActions,
+} from "../components/MatchPractice";
+import {
+  focusDeck,
+  focusId,
+  focusSchedule,
+  relatedLesson,
+} from "../lib/match-practice";
 import { Arena } from "../components/Arena";
 import { Journey } from "../components/Journey";
 import { accountFetch } from "../lib/request-account";
@@ -188,7 +199,8 @@ export default function Studio({ user }: { user: Viewer | null }) {
   );
 }
 function Home({ user }: { user: Viewer | null }) {
-  const studioOrigin = typeof window === "undefined" ? "" : window.location.origin;
+  const studioOrigin =
+    typeof window === "undefined" ? "" : window.location.origin;
   const [ready, setReady] = useState(false),
     [now, setNow] = useState(0),
     [view, setView] = useState<View>("practice");
@@ -409,7 +421,12 @@ function Home({ user }: { user: Viewer | null }) {
       return;
     }
     if (promotion) selectLevel(c.level, "promoted");
-    else if (mode !== "placement" && mode !== "review" && c.level !== level)
+    else if (
+      mode !== "placement" &&
+      mode !== "review" &&
+      mode !== "focus" &&
+      c.level !== level
+    )
       selectLevel(c.level);
     c = { ...c, scale: 2 };
     setSprintFeedback("");
@@ -714,6 +731,36 @@ function Home({ user }: { user: Viewer | null }) {
       qs,
     );
   };
+  const checks = useMemo(() => focusSchedule(data), [data]);
+  const upcoming = [...checks.values()]
+    .filter((c) => Number.isFinite(c.due))
+    .sort((a, b) => a.due - b.due);
+  const practice: PracticeActions = {
+    learn: openLesson,
+    practise: (stage, focus, exclude = []) => {
+      const recent = data
+        .filter(
+          (s) =>
+            s.cfg.level === stage && (s.mode === "focus" || s.mode === "duel"),
+        )
+        .slice(0, 6)
+        .flatMap((s) => s.entries.map((e) => e.q));
+      const qs = focusDeck(stage, focus, exclude, recent, id());
+      run(
+        "focus",
+        { level: stage, ops: [focus.op], count: 5, duration: 0, focus },
+        qs,
+      );
+    },
+  };
+  const memoryCheck = upcoming.length > 0 && (
+    <RecallCard
+      check={upcoming[0]}
+      now={now}
+      actions={practice}
+      waiting={upcoming.filter((c) => c.due <= now).length}
+    />
+  );
   function practiseLesson(l: Lesson, count = 5) {
     const questions = lessonDeck(l, count, id());
     run(
@@ -765,27 +812,32 @@ function Home({ user }: { user: Viewer | null }) {
   function startPlacement() {
     run("placement", { level: 1, ops: allowed(1), count: 18, duration: 0 });
   }
-  const roundBrief = useMemo(
-    () =>
-      result
-        ? brief([result]) +
-          "\n" +
-          coachingContext(
-            data,
-            level,
-            Date.now(),
-            result,
-            timeline.length > 0,
-          ) +
-          "\n" +
-          readingBrief(lessonById(result.cfg.lessonId) ?? readingLesson)
-        : "",
-    [result, data, level, planTime, timeline, readingLesson],
-  );
-  const resultPlan = useMemo(
-    () => studyPlan,
-    [result, data, studyPlan, planTime],
-  );
+  const roundBrief = useMemo(() => {
+    if (!result) return "";
+    if (result.mode === "focus" && result.cfg.focus) {
+      const target = result.cfg.focus;
+      const lesson = lessonById(relatedLesson(target));
+      return [
+        brief([result]),
+        "This private drill followed a maths match. Focus on " +
+          method(target).name +
+          " for questions like " +
+          prompt(target) +
+          ". Ask me how I would solve a new example before showing the method. Then check that I can explain why it works.",
+        lesson
+          ? readingBrief(lesson)
+          : "Suggest one relevant learning resource with a verified link if available.",
+      ].join("\n");
+    }
+    return (
+      brief([result]) +
+      "\n" +
+      coachingContext(data, level, planTime, result, timeline.length > 0) +
+      "\n" +
+      readingBrief(lessonById(result.cfg.lessonId) ?? readingLesson)
+    );
+  }, [result, data, level, planTime, timeline, readingLesson]);
+  const resultPlan = studyPlan;
   function resultMethod(q: Problem) {
     const l = lessonById(result?.cfg.lessonId);
     return l ? lessonMethod(l, q) : method(q);
@@ -884,6 +936,7 @@ function Home({ user }: { user: Viewer | null }) {
                   </button>
                 </div>
               )}
+            {view === "practice" && upcoming[0]?.due <= now && memoryCheck}
             {view === "practice" && (
               <Dashboard
                 data={data}
@@ -914,6 +967,7 @@ function Home({ user }: { user: Viewer | null }) {
                 resume={() => navigate("round")}
               />
             )}
+            {view === "practice" && upcoming[0]?.due > now && memoryCheck}
             {view === "practice" && (
               <Journey
                 data={data}
@@ -923,7 +977,12 @@ function Home({ user }: { user: Viewer | null }) {
               />
             )}
             {view === "arena" && (
-              <Arena user={user} level={level} onFinish={refresh} />
+              <Arena
+                user={user}
+                level={level}
+                onFinish={refresh}
+                practice={practice}
+              />
             )}
             {view === "learn" && (
               <Academy
@@ -1495,11 +1554,23 @@ function Home({ user }: { user: Viewer | null }) {
                     </button>
                   </section>
                 )}
-                <Recommendation
-                  plan={resultPlan}
-                  start={() => startPlan(resultPlan)}
-                  secondary={openLesson}
-                />
+                {result.mode === "focus" && result.cfg.focus ? (
+                  <FocusResult
+                    result={result}
+                    check={checks.get(
+                      focusId(result.cfg.level, result.cfg.focus),
+                    )}
+                    now={now}
+                    actions={practice}
+                    arena={() => navigate("arena")}
+                  />
+                ) : (
+                  <Recommendation
+                    plan={resultPlan}
+                    start={() => startPlan(resultPlan)}
+                    secondary={openLesson}
+                  />
+                )}
                 {!!result.entries.length && (
                   <section className="panel content">
                     <h2>Question review</h2>
@@ -1605,7 +1676,8 @@ function Home({ user }: { user: Viewer | null }) {
                     Practice reminders
                   </button>
                 </div>
-                <details className="panel content"><summary>Preview the coaching notes</summary>
+                <details className="panel content">
+                  <summary>Preview the coaching notes</summary>
                   <p className="prewrap">{coachText}</p>
                 </details>
               </div>
