@@ -40,6 +40,7 @@ import {
 } from "../lib/memory";
 import { readLocal, setLocal } from "../lib/local-practice";
 import { pace, seconds } from "../lib/study-plan";
+import { QuestionHelp } from "./QuestionHelp";
 import { CheckAnotherWay } from "./CheckAnotherWay";
 import { CoachLink } from "./StudyHandoff";
 const storage = "mixed-memory-v1";
@@ -585,6 +586,22 @@ function ReviewRound({
           </>
         )}
       </section>
+      <QuestionHelp
+        key={d.index}
+        q={e && d.retrying ? item.extra : item.q}
+        course={l}
+        attempt={d.retrying ? undefined : e}
+        typed={d.input}
+        words={!d.retrying && item.applied ? situation(l, item.q) : ""}
+        assist={
+          e
+            ? undefined
+            : () => {
+                start.current = null;
+                update({ hint: true });
+              }
+        }
+      />
       <small role="status">
         {ok
           ? "This round resumes on this device. Finish to save the result."
@@ -616,6 +633,7 @@ function labLevel(level: number) {
   return fromLink || readLocal<number>("mix-level-" + level, level);
 }
 export function MemoryLab({
+  autoResume = false,
   data,
   level,
   now,
@@ -626,14 +644,17 @@ export function MemoryLab({
   back,
 }: Base & {
   learn: (l: Lesson) => void;
+  autoResume?: boolean;
   guide: (l: Lesson, e: Entry) => void;
   save: (s: Session) => void;
   open: (s: Session) => void;
   back: () => void;
 }) {
-  const [d, set] = useState<Draft | null>(null),
+  const [d, set] = useState<Draft | null>(() =>
+      autoResume ? pending(data) : null,
+    ),
     [stored, local] = useState(true),
-    [resumed, continuing] = useState(false),
+    [resumed, continuing] = useState(autoResume),
     [max, limit] = useState(() => pending(data)?.level ?? labLevel(level)),
     [count, size] = useState(6);
   const resume = pending(data),

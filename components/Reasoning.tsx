@@ -34,6 +34,7 @@ import {
   reasoningPlan,
 } from "../lib/reasoning";
 import { readLocal, setLocal } from "../lib/local-practice";
+import { QuestionHelp } from "./QuestionHelp";
 import { CoachLink } from "./StudyHandoff";
 
 type Open = (l: Lesson) => void;
@@ -53,6 +54,7 @@ type Draft = ReturnType<typeof makeCheck> & {
   step: number;
   picked?: number;
   repair?: number | null;
+  input?: string;
   helped?: boolean;
   reflection?: string;
   choice?: number;
@@ -127,7 +129,7 @@ export function ReasonGame({
   back: () => void;
 }) {
   const [d, set] = useState(() => newDraft(l, data)),
-    [input, type] = useState(""),
+    [input, type] = useState(d.input ?? ""),
     [error, warn] = useState("");
   const started = useRef<number | null>(null),
     submitted = useRef(false),
@@ -151,7 +153,7 @@ export function ReasonGame({
     window.scrollTo(0, 0);
   }, [d.step, d.choice, d.repair]);
   function change(p: Partial<Draft>) {
-    const next = { ...d, ...p };
+    const next = { ...d, ...p, input: "" };
     set(next);
     type("");
     warn("");
@@ -226,6 +228,7 @@ export function ReasonGame({
           value={input}
           onChange={(e) => {
             type(e.target.value);
+            set({ ...d, input: e.target.value });
             warn("");
           }}
         />
@@ -450,6 +453,21 @@ export function ReasonGame({
           </>
         )}
       </section>
+      {(d.step === 1 || d.step === 3) && (
+        <QuestionHelp
+          q={d.step === 1 ? d.source : d.fresh}
+          course={l}
+          typed={input}
+          words={d.step === 1 ? "I am correcting a faulty step." : ""}
+          assist={() => {
+            started.current = null;
+            set({
+              ...d,
+              ...(d.step === 1 ? { helped: true } : { hint: true }),
+            });
+          }}
+        />
+      )}
       <small>
         Finish all four steps to save the result. Unfinished steps stay on this
         device when local storage is available.

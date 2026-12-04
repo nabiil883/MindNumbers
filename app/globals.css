@@ -3628,3 +3628,37 @@ textarea {
 .ml-proof small {display:block;margin:6px 0 12px;color:#4f607a}
 .ml-proof form>div {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
 .ml-proof [role=status] {display:block}
+
+/* Help stays beside the question, including on narrow screens. */
+.question-help {text-align:left;margin:16px 0;color:#172d50;font-size:16px;line-height:1.5;letter-spacing:normal}
+.question-help .qh-toggle {width:100%;display:flex;align-items:center;gap:10px;padding:15px 17px;border:1px solid #bdcff4;background:#edf4ff;color:#1a439e;border-radius:14px;text-align:left;font-size:16px;font-weight:650;min-height:48px}
+.qh-toggle svg {flex:none}
+.qh-toggle svg:last-child {margin-left:auto}
+.qh-toggle[aria-expanded=true] svg:last-child {transform:rotate(180deg)}
+.question-help small,.qh-info {display:block;color:#536480;font-weight:400;line-height:1.5;font-size:13px;margin:7px 0}
+.question-help .qh-panel {padding:19px;border:1px solid #d3deee;border-radius:15px;background:white;margin:9px 0}
+.qh-panel .qh-current strong {display:block;font-size:23px;color:#192f54}
+.qh-panel label {display:grid;gap:7px;font-weight:650;margin:17px 0 7px}
+.qh-panel select {background:white;color:#1b355b;max-width:100%;min-width:0;width:100%;padding:12px;border:1px solid #93a9c8;border-radius:11px;font:inherit;font-size:16px}
+.qh-panel p {font-size:15px;line-height:1.52;margin:9px 0 16px;color:#415573}
+.qh-actions,.coach-launch,.coach-styles {display:flex;align-items:stretch;flex-wrap:wrap;gap:9px}
+.qh-actions>* {flex:1 1 145px}
+.qh-panel .btn,.study-dialog .btn,.vl-aside>.btn {min-height:46px;height:auto;white-space:normal;padding:12px 15px}
+.qh-panel>.btn {margin:5px 0}
+.vl-aside>.btn {margin-bottom:18px}
+.study-dialog {text-align:left;line-height:1.5;font-size:16px;letter-spacing:normal;overscroll-behavior:contain}
+.study-dialog p {color:#384e6b;font-size:15px;line-height:1.52}
+.study-dialog select,.study-dialog textarea {font-size:16px}
+.study-dialog textarea {line-height:1.45;resize:vertical}
+.coach-styles button {flex:1 1 78px;min-height:45px;background:#fff;color:#284573;border:1px solid #b9c7dc;font-weight:650;border-radius:10px;padding:8px}
+.coach-styles button[aria-pressed=true] {background:#e6efff;color:#173eac;border:2px solid #2855be}
+.coach-launch {margin:16px 0 8px}
+.coach-launch a {flex:1 1 190px}
+.coach-fallback {margin-top:12px;font-size:14px}
+.coach-fallback summary,.coach-fallback a {color:#18489f;cursor:pointer;font-weight:600;padding:8px 0}
+.coach-fallback a {display:inline-block;text-decoration:underline}
+.question-help :is(button,a,select):focus-visible,.study-dialog :is(button,a,select,textarea):focus-visible {outline:3px solid #4678e4;outline-offset:3px}
+@media(max-width:520px){.coach-launch>*{width:100%}.question-help .qh-panel{padding:15px}.qh-panel>.btn{width:100%}.study-dialog{padding:18px}.coach-styles button{font-size:14px}}
+.round-coach:has(>small) {flex-direction:column;gap:6px;display:flex;align-items:center;text-align:center}
+.round-coach>small {font-size:13px;color:#526682}
+.qh-panel .study-dialog .coach-launch .btn {margin:0}

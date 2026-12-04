@@ -12,6 +12,7 @@ import material from "../lib/deep-material.json";
 import { books, lessonBrief, type Lesson } from "../lib/curriculum";
 import { studyLinks } from "../lib/study-links";
 import { readLocal, setLocal, scopedFetch } from "../lib/local-practice";
+import { coachingPlan } from "../lib/coaching";
 import { CoachLink, Copy } from "./Widgets";
 import { examples, ideas, story } from "../lib/visual-lessons";
 import { prompt } from "../lib/maths";
@@ -124,7 +125,7 @@ export function DeepLesson({
     }
   }
   const coach =
-    lessonBrief(l, evidence, origin, true, draft) +
+    lessonBrief(l, evidence, origin, true, draft, choices[example]) +
     (note.pick !== null
       ? "\nIn the concept check I chose “" +
         d.choices[note.pick] +
@@ -293,10 +294,17 @@ export function DeepLesson({
               Bring this lesson, your explanation and its resources into Study
               mode. Your tutor will guide you through one question at a time.
             </p>
-            <CoachLink label="Start deep tutorial" text={coach} />
+            <CoachLink
+              initialStyle="Go deeper"
+              label="Start deep tutorial"
+              text={coach}
+            />
             <details className="copy-fallback">
               <summary>Use an existing chat</summary>
-              <Copy value={coach} label="Copy deep tutorial" />
+              <Copy
+                value={coachingPlan(coach, "Go deeper")}
+                label="Copy deep tutorial"
+              />
             </details>
           </section>
           <section className="panel content">

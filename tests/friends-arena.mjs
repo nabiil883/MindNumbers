@@ -429,3 +429,4 @@ await import("./reasoning.mjs");
 await import("./guided.mjs");
 await import("./visual-lessons.mjs");
 await import("./memory.mjs");
+await import("./lesson-coach.mjs");

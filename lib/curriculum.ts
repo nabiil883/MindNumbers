@@ -491,8 +491,9 @@ export function lessonBrief(
   site: string,
   deep = false,
   reflection = "",
+  selected?: Problem,
 ) {
-  const practice = lessonDeck(
+  const practice = selected ?? lessonDeck(
     l,
     1,
     l.id + "-tutor-" + new Date().toISOString().slice(0, 10),

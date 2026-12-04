@@ -1,7 +1,8 @@
 "use client";
 import { VisualLesson, pendingLesson } from "./VisualLesson";
 import { marks as visualMarks } from "../lib/lesson-check";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { QuestionHelp } from "./QuestionHelp";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -33,6 +34,7 @@ import {
   type Entry,
 } from "../lib/maths";
 import { DeepLesson, LessonSources } from "./DeepLesson";
+import { coachingPlan } from "../lib/coaching";
 import { CoachLink, Copy } from "./Widgets";
 import { readLocal, setLocal } from "../lib/local-practice";
 
@@ -254,18 +256,46 @@ export function Academy({
   );
 }
 function WorkedExample({
+  evidence,
+  origin,
   lesson,
   record,
 }: {
+  evidence: string;
+  origin: string;
   lesson: Lesson;
   record: (e: Entry) => void;
 }) {
-  const [attempted, setAttempted] = useState(false);
-  const [problem, setProblem] = useState(lesson.example);
-  const [value, setValue] = useState("");
-  const [feedback, setFeedback] = useState("");
-  const [solved, setSolved] = useState(false);
-  const [shown, setShown] = useState(0);
+  const storage = "quick-example:" + lesson.id;
+  const [saved] = useState(() =>
+    readLocal(storage, {
+      attempted: false,
+      problem: lesson.example,
+      value: "",
+      feedback: "",
+      solved: false,
+      shown: 0,
+    }),
+  );
+  const [attempted, setAttempted] = useState(saved.attempted),
+    [problem, setProblem] = useState(saved.problem),
+    [value, setValue] = useState(saved.value),
+    [feedback, setFeedback] = useState(saved.feedback),
+    [solved, setSolved] = useState(saved.solved),
+    [shown, setShown] = useState(saved.shown);
+  useEffect(() => {
+    setLocal(storage, { attempted, problem, value, feedback, solved, shown });
+  }, [storage, attempted, problem, value, feedback, solved, shown]);
+  const coach =
+    lessonBrief(lesson, evidence, origin, false, "", problem) +
+    "\nI am looking at " +
+    prompt(problem) +
+    ". " +
+    (value ? "My current answer is " + value.slice(0, 90) + ". " : "") +
+    (feedback ? "Feedback so far: " + feedback + " " : "") +
+    "I have revealed " +
+    shown +
+    " worked steps.";
   const example = lesson.work(problem);
   const total = example.steps.length;
   const revealed = shown === total;
@@ -300,92 +330,124 @@ function WorkedExample({
     setShown(0);
   }
   return (
-    <section className="worked-page panel">
-      <div className="example-label">
-        <BookOpen size={16} /> Interactive example
-      </div>
-      <h2>
-        {prompt(problem)}
-        {lesson.op === "root" && <small>to the nearest whole number</small>}
-      </h2>
-      {!solved && !revealed && (
-        <form
-          className="example-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            check();
+    <>
+      <section className="worked-page panel">
+        <div className="example-label">
+          <BookOpen size={16} /> Interactive example
+        </div>
+        <h2>
+          {prompt(problem)}
+          {lesson.op === "root" && <small>to the nearest whole number</small>}
+        </h2>
+        {!solved && !revealed && (
+          <form
+            className="example-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              check();
+            }}
+          >
+            <label htmlFor="example-answer">Try it in your head</label>
+            <div>
+              <input
+                id="example-answer"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="Your answer"
+                value={value}
+                onChange={(e) => {
+                  setValue(e.target.value);
+                  setFeedback("");
+                }}
+              />
+              <button type="submit" className="btn blue">
+                Check answer
+              </button>
+            </div>
+          </form>
+        )}
+        <div
+          className={solved ? "example-status good" : "example-status"}
+          role="status"
+        >
+          {feedback}
+        </div>
+        {shown > 0 && (
+          <ol aria-label="Worked steps">
+            {example.steps.slice(0, shown).map((step, i) => (
+              <li key={i}>{step}</li>
+            ))}
+          </ol>
+        )}
+        <div className="example-controls">
+          {!revealed && (
+            <button
+              className="btn light"
+              onClick={() => {
+                setShown(shown + 1);
+                if (!solved) setFeedback("");
+              }}
+            >
+              <Lightbulb size={16} />
+              {shown ? "Next step" : "Show first step"}
+              <small>
+                {shown + 1}/{total}
+              </small>
+            </button>
+          )}
+          {(revealed || solved) && (
+            <button className="text-btn" onClick={newExample}>
+              <RotateCcw size={15} /> Try new numbers
+            </button>
+          )}
+          {!revealed && total - shown > 1 && (
+            <button
+              className="text-btn"
+              onClick={() => {
+                setShown(total);
+                if (!solved) setFeedback("");
+              }}
+            >
+              Show all steps
+            </button>
+          )}
+        </div>
+        <QuestionHelp
+          q={problem}
+          course={lesson}
+          typed={value}
+          chat={false}
+          assist={solved ? undefined : () => setAttempted(true)}
+        />
+      </section>{" "}
+      <section className="panel content next-card">
+        <Sparkles size={24} />
+        <h2>Learn with ChatGPT</h2>
+        <p>
+          Your tutor will ask for your approach, respond to your answer and give
+          you a new problem using this method.
+        </p>
+        <CoachLink
+          label="Teach me in ChatGPT"
+          text={coach}
+          onOpen={() => setAttempted(true)}
+        />
+        <details
+          className="copy-fallback"
+          onToggle={(e) => {
+            if (e.currentTarget.open) setAttempted(true);
           }}
         >
-          <label htmlFor="example-answer">Try it in your head</label>
-          <div>
-            <input
-              id="example-answer"
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="Your answer"
-              value={value}
-              onChange={(e) => {
-                setValue(e.target.value);
-                setFeedback("");
-              }}
-            />
-            <button type="submit" className="btn blue">
-              Check answer
-            </button>
-          </div>
-        </form>
-      )}
-      <div
-        className={solved ? "example-status good" : "example-status"}
-        role="status"
-      >
-        {feedback}
-      </div>
-      {shown > 0 && (
-        <ol aria-label="Worked steps">
-          {example.steps.slice(0, shown).map((step, i) => (
-            <li key={i}>{step}</li>
-          ))}
-        </ol>
-      )}
-      <div className="example-controls">
-        {!revealed && (
-          <button
-            className="btn light"
-            onClick={() => {
-              setShown(shown + 1);
-              if (!solved) setFeedback("");
-            }}
-          >
-            <Lightbulb size={16} />
-            {shown ? "Next step" : "Show first step"}
-            <small>
-              {shown + 1}/{total}
-            </small>
-          </button>
-        )}
-        {(revealed || solved) && (
-          <button className="text-btn" onClick={newExample}>
-            <RotateCcw size={15} /> Try new numbers
-          </button>
-        )}
-        {!revealed && total - shown > 1 && (
-          <button
-            className="text-btn"
-            onClick={() => {
-              setShown(total);
-              if (!solved) setFeedback("");
-            }}
-          >
-            Show all steps
-          </button>
-        )}
-      </div>
-    </section>
+          <summary>Use an existing chat</summary>
+          <Copy label="Copy lesson brief" value={coachingPlan(coach)} />
+        </details>
+      </section>
+    </>
   );
 }
 
 export function LessonPage({
+  initialTab = "visual",
   finish,
   openResult,
   guide,
@@ -408,6 +470,7 @@ export function LessonPage({
   now: number;
   evidence: string;
   origin: string;
+  initialTab?: "visual" | "quick";
   record: (e: Entry) => void;
   back: () => void;
   start: (count?: number) => void;
@@ -418,10 +481,9 @@ export function LessonPage({
   recall: () => void;
   resources: () => void;
 }) {
-  const [tab, choose] = useState<"visual" | "quick" | "deep">("visual");
+  const [tab, choose] = useState<"visual" | "quick" | "deep">(initialTab);
   const book = books[l.book],
-    state = lessonState(l, data, now),
-    coach = lessonBrief(l, evidence, origin);
+    state = lessonState(l, data, now);
   return (
     <div className="lesson-shell">
       <button className="back" onClick={back}>
@@ -499,7 +561,12 @@ export function LessonPage({
         <>
           <div className="lesson-columns">
             <div>
-              <WorkedExample lesson={l} record={record} />
+              <WorkedExample
+                evidence={evidence}
+                origin={origin}
+                lesson={l}
+                record={record}
+              />
               <section className="panel content insight">
                 <h2>When to use it</h2>
                 <p>{guides[l.id].recognise}</p>
@@ -518,19 +585,6 @@ export function LessonPage({
               </section>
             </div>
             <aside>
-              <section className="panel content next-card">
-                <Sparkles size={24} />
-                <h2>Learn with ChatGPT</h2>
-                <p>
-                  Your tutor will ask for your approach, respond to your answer
-                  and give you a new problem using this method.
-                </p>
-                <CoachLink label="Teach me in ChatGPT" text={coach} />
-                <details className="copy-fallback">
-                  <summary>Use an existing chat</summary>
-                  <Copy label="Copy lesson brief" value={coach} />
-                </details>
-              </section>
               <section className="panel content next-card">
                 <h2>Try it yourself</h2>
                 <p>
