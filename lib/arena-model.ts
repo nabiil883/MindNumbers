@@ -21,6 +21,7 @@ export type RaceClock = {
   done: boolean;
   peerDone: boolean;
   canCancel: boolean;
+  inviteEnd: number;
   mineAt: number;
   theirsAt: number | null;
 };
@@ -37,6 +38,7 @@ export type MatchSummary = {
   clock?: RaceClock;
 };
 export type ArenaState = {
+  families?: import("./family").Card[];
   profile: { code: string; name: string } | null;
   friends: Friend[];
   matches: MatchSummary[];

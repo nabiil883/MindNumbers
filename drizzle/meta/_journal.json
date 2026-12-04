@@ -36,6 +36,13 @@
       "when": 1796341664329,
       "tag": "0004_timed_races",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796358026715,
+      "tag": "0005_family_rooms",
+      "breakpoints": true
     }
   ]
 }

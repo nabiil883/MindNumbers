@@ -19,6 +19,7 @@ type Race = {
   seed: string;
   created: number;
   active: string | null;
+  extra_ms: number;
   recorded: number;
   first_start: number | null;
   second_start: number | null;
@@ -28,7 +29,7 @@ type Race = {
   peerCode: string;
 };
 type Action =
-  | { action: "ready" | "cancelRace"; id: string }
+  | { action: "ready" | "cancelRace" | "extendRace"; id: string }
   | { action: "raceAnswer"; id: string; index: number; given: number | null };
 
 const json = (body: unknown, status = 200) =>
@@ -56,7 +57,9 @@ function player(row: Race, side: "first" | "second", now: number) {
   const start = Number(raw) || null;
   const entries: Entry[] = JSON.parse(row[side]);
   const inviteEnd =
-    Number(row.created) + (row.mode === "live" ? 15 * 60000 : 7 * 86400000);
+    Number(row.created) +
+    Number(row.extra_ms) +
+    (row.mode === "live" ? 15 * 60000 : 7 * 86400000);
   const end = start ? start + row.seconds * 1000 : inviteEnd;
   let elapsed = 0,
     points = 0,
@@ -110,6 +113,7 @@ function snapshot(row: Race, owner: string, now: number) {
       done: me.done,
       peerDone: peer.done,
       canCancel: !me.start && !peer.start,
+      inviteEnd: me.start ? peer.end : me.end,
       mineAt: me.scoredAt,
       theirsAt: complete ? peer.scoredAt : null,
     },
@@ -130,11 +134,12 @@ async function settle(
   const recorded = (first.done ? 1 : 0) | (second.done ? 2 : 0);
   if (recorded === row.recorded) return;
   const guard =
-    "id=? AND active=? AND recorded=? AND first=? AND second=? AND COALESCE(first_start,-1)=? AND COALESCE(second_start,-1)=?";
+    "id=? AND active=? AND recorded=? AND extra_ms=? AND first=? AND second=? AND COALESCE(first_start,-1)=? AND COALESCE(second_start,-1)=?";
   const args = [
     row.id,
     row.active,
     row.recorded,
+    row.extra_ms,
     row.first,
     row.second,
     row.first_start ?? -1,
@@ -301,6 +306,18 @@ export async function raceAction(db: Database, owner: string, input: Action) {
   const other = side === "first" ? "second" : "first";
   const mine = side + "_start",
     theirs = other + "_start";
+  if (input.action === "extendRace") {
+    const add = row.mode === "live" ? 900000 : 86400000;
+    const result = await db
+      .prepare(
+        "UPDATE arena_races SET extra_ms=extra_ms+? WHERE id=? AND active IS NOT NULL AND COALESCE(first_start,0)=0 AND COALESCE(second_start,0)=0 AND created+extra_ms+?>?",
+      )
+      .bind(add, row.id, row.mode === "live" ? 900000 : 604800000, now)
+      .run();
+    if (!result.meta.changes)
+      return json({ error: "Only a waiting invitation can be extended." }, 409);
+    return raceView(db, owner, row.id);
+  }
   if (input.action === "cancelRace") {
     const deleted = await db
       .prepare(

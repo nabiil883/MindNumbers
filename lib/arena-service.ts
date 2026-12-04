@@ -1,3 +1,4 @@
+import { familyAction, familyGuest, listFamilies } from "./family-service";
 import { createRace, listRaces, raceAction, raceView } from "./arena-races";
 import { z } from "zod";
 import { matchDeck, matchSize, type MatchSummary } from "./arena-model";
@@ -55,6 +56,7 @@ const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("answer"), ...answerFields }),
   z.object({ action: z.literal("raceAnswer"), ...answerFields }),
   z.object({ action: z.literal("ready"), id: uuid }),
+  z.object({ action: z.literal("extendRace"), id: uuid }),
   z.object({ action: z.literal("cancelRace"), id: uuid }),
   z.object({
     action: z.literal("createRace"),
@@ -131,7 +133,7 @@ export function arenaRoutes(
     }
     const me = await profile(owner);
     if (!me) return json({ profile: null, friends: [], matches: [] });
-    const [relations, rounds, races] = await Promise.all([
+    const [relations, rounds, races, families] = await Promise.all([
       db()
         .prepare(
           "SELECT p.name,p.code,CASE WHEN f.status='accepted' THEN 'friend' WHEN f.sender=? THEN 'sent' ELSE 'received' END status FROM arena_friends f JOIN arena_players p ON p.owner=CASE WHEN f.low=? THEN f.high ELSE f.low END WHERE f.low=? OR f.high=? ORDER BY p.name",
@@ -143,22 +145,30 @@ export function arenaRoutes(
         .bind(owner, owner, owner)
         .all<Row>(),
       listRaces(db(), owner),
+      listFamilies(db(), owner),
     ]);
     return json({
       profile: { code: me.code, name: me.name },
       friends: relations.results,
+      families,
       matches: [...rounds.results.map((r) => summary(r, owner)), ...races].sort(
         (a, b) => b.created - a.created,
       ),
     });
   }
   async function POST(req: Request) {
+    if (req.headers.has("x-family-seat")) return familyGuest(db(), req);
     const owner = await verifiedOwner(req);
     if (!owner)
       return json({ error: "Sign in to use the friends arena." }, 401);
     if (!req.headers.get("Content-Type")?.includes("application/json"))
       return json({ error: "Expected JSON." }, 415);
-    const parsed = body.safeParse(await req.json().catch(() => null));
+    const raw = (await req.json().catch(() => null)) as {
+      action?: unknown;
+    } | null;
+    if (typeof raw?.action === "string" && raw.action.startsWith("family"))
+      return familyAction(db(), { owner }, raw);
+    const parsed = body.safeParse(raw);
     if (!parsed.success)
       return json(
         {
@@ -185,6 +195,7 @@ export function arenaRoutes(
     }
     if (
       input.action === "ready" ||
+      input.action === "extendRace" ||
       input.action === "cancelRace" ||
       input.action === "raceAnswer"
     )

@@ -22,6 +22,7 @@ import { answer, parseAnswer, prompt, right, type Entry } from "../lib/maths";
 import { stageLabel } from "../lib/progression";
 import { ArenaError, arenaApi, startRace } from "../lib/arena-client";
 import { Copy } from "./Widgets";
+import { InviteClock } from "./FamilyRoom";
 import { RaceReview } from "./RaceReview";
 
 const formatClock = (seconds: number) =>
@@ -162,7 +163,11 @@ export function RaceRoom({
     } catch (e) {
       if (request !== version.current) return;
       if (e instanceof ArenaError && [401, 403, 404].includes(e.status)) {
-        setError(e.message);
+        setError(
+          e.status === 404 && current.current?.clock?.canCancel
+            ? "This invitation is unavailable. It expired or was cancelled. Return to the arena to invite again."
+            : e.message,
+        );
         setMatch(null);
         current.current = null;
       } else setOffline(true);
@@ -234,7 +239,7 @@ export function RaceRoom({
   }, [playable, match?.mine]);
 
   async function send(
-    action: "ready" | "cancelRace" | "raceAnswer",
+    action: "ready" | "cancelRace" | "extendRace" | "raceAnswer",
     given?: number | null,
   ) {
     if (writing.current || !match) return;
@@ -354,6 +359,15 @@ export function RaceRoom({
       </div>
       <h1>You vs {match.name}</h1>
       {alerts}
+      {!start && !ended && (
+        <InviteClock
+          now={clock.now}
+          deadline={clock.inviteEnd}
+          live={live}
+          busy={busy}
+          extend={clock.canCancel ? () => send("extendRace") : undefined}
+        />
+      )}
       <section className="panel race-board">
         <div
           className={
@@ -514,9 +528,8 @@ export function RaceRoom({
               </button>
             )}
             <small>
-              {live
-                ? "Unstarted invitations expire after 15 minutes."
-                : "Start your turn within seven days."}
+              Extra time only changes the invitation. Your playing time stays
+              the same.
             </small>
           </div>
         ) : before ? (

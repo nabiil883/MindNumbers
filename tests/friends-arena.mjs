@@ -311,6 +311,168 @@ try {
   console.log(
     "Passed two-player requests, acceptance, duplicate submissions, identical Expert questions, private scores, win, draw, rematch, isolated histories, and saved lesson notes.",
   );
+  // Invitations use a separate deadline and preserve ready status.
+  assert.equal(
+    (
+      await call(alice, "/arena", { action: "extendRace", id: simultaneous.id })
+    )[0],
+    409,
+  );
+  await shift(simultaneous.id, 70000);
+  const oldInvite = (await ok(alice, "/arena", newRace("live"))).id;
+  const initial = (await ready(alice, oldInvite)).clock;
+  const extension = { action: "extendRace", id: oldInvite };
+  assert.equal((await call(other, "/arena", extension))[0], 404);
+  const extended = (await ok(bob, "/arena", extension)).clock;
+  assert.equal(extended.inviteEnd, initial.inviteEnd + 900000);
+  assert.equal(extended.peerReady, true);
+  assert.equal(extended.seconds, initial.seconds);
+  await db
+    .prepare("UPDATE arena_races SET created=created-910000 WHERE id=?")
+    .bind(oldInvite)
+    .run();
+  assert.ok((await read(alice, oldInvite)).clock.inviteEnd > Date.now());
+  await db
+    .prepare("UPDATE arena_races SET created=created-910000 WHERE id=?")
+    .bind(oldInvite)
+    .run();
+  assert.equal((await call(alice, "/arena", extension))[0], 409);
+  assert.equal((await call(bob, "/arena?race=" + oldInvite))[0], 404);
+  const family = (mode, team = true, codes = [b.profile.code]) =>
+    ok(alice, "/arena", {
+      action: "familyCreate",
+      mode,
+      team,
+      level: 1,
+      seconds: 60,
+      codes,
+    });
+  let room = (await family("live")).id;
+  const guests = Array.from({ length: 10 }, () => crypto.randomUUID());
+  const sendFamily = (u, action, extra = {}) =>
+    call(
+      typeof u === "number" ? "" : u,
+      "/arena",
+      { action, id: room, ...extra },
+      typeof u === "number" ? { "x-family-seat": guests[u] } : {},
+    );
+  const play = async (...args) => {
+    const [status, data] = await sendFamily(...args);
+    assert.equal(status, 200, JSON.stringify(data));
+    return data;
+  };
+  const see = (u) => play(u, "familyView");
+  assert.equal((await ok(bob, "/arena")).families[0].id, room);
+  assert.equal((await sendFamily(other, "familyView"))[0], 404);
+  const expiry = (await see(alice)).deadline;
+  assert.equal((await play(alice, "familyExtend")).deadline, expiry + 900000);
+  assert.equal((await sendFamily(bob, "familyExtend"))[0], 403);
+  const joined = await Promise.all(
+    guests.slice(0, 9).map((_, i) => play(i, "familyJoin")),
+  );
+  assert.equal((await sendFamily(9, "familyJoin"))[0], 409);
+  assert.equal(joined[0].players.length, 1);
+  assert.equal((await sendFamily(0, "familyStart"))[0], 403);
+  for (const j of joined) await play(alice, "familyAllow", { seat: j.me });
+  const members = [alice, bob, ...joined.map((_, i) => i)];
+  assert.equal((await see(0)).count, 11);
+  assert.equal(
+    (await see(0)).players.some((p) => p.name),
+    false,
+  );
+  assert.equal((await sendFamily(alice, "familyStart"))[0], 409);
+  await Promise.all(
+    members.map(async (u) => {
+      const v = await see(u);
+      await play(u, "familyReady", {
+        ready: true,
+        animal: v.players.find((x) => x.id === v.me).animal,
+        level: u === 0 ? -1 : 1,
+      });
+    }),
+  );
+  const begun = await play(alice, "familyStart");
+  assert.equal(begun.current, null);
+  assert.equal((await see(8)).start, begun.start);
+  assert.equal((await sendFamily(alice, "familyExtend"))[0], 403);
+  assert.equal((await sendFamily(9, "familyView"))[0], 404);
+  const shiftRoom = async (ms) => {
+    const r = JSON.parse(
+      (
+        await db
+          .prepare("SELECT data FROM family_rooms WHERE id=?")
+          .bind(room)
+          .first()
+      ).data,
+    );
+    r.players.forEach((p) => {
+      if (p.start) p.start -= ms;
+    });
+    await db
+      .prepare("UPDATE family_rooms SET data=? WHERE id=?")
+      .bind(JSON.stringify(r), room)
+      .run();
+  };
+  await shiftRoom(6000);
+  const kid = await see(0);
+  assert.ok(solve(kid.current) <= 10);
+  const round = await Promise.all(
+    members.map(async (u) => {
+      const v = await see(u);
+      return play(u, "familyAnswer", { index: 0, given: solve(v.current) });
+    }),
+  );
+  assert.deepEqual(round[0].last.q, round[1].last.q);
+  assert.equal(
+    (await see(bob)).players.every((p) => p.score === 1),
+    true,
+  );
+  assert.equal((await see(bob)).review, null);
+  await play(0, "familyAnswer", { index: 0, given: solve(kid.current) });
+  await shiftRoom(62000);
+  const result = await see(alice);
+  assert.equal(result.phase, "finished");
+  assert.ok(result.players.every((p) => p.count === 1 && p.rank === null));
+  assert.equal((await see(0)).review.length, 1);
+  const records = await db
+    .prepare("SELECT owner FROM practice_sessions WHERE id=?")
+    .bind(room)
+    .all();
+  assert.deepEqual(
+    records.results.map((r) => r.owner).sort(),
+    [alice, bob].sort(),
+  );
+  for (const mode of ["timed", "classic"]) {
+    room = (await family(mode, false)).id;
+    await play(alice, "familyStart");
+    for (const u of [alice, bob]) {
+      await play(u, "familyTurn");
+      if (mode === "timed") await shiftRoom(3500);
+      for (let index = 0; index < 8; index++) {
+        const v = await see(u);
+        if (u === bob) assert.equal(v.players[0].score, null);
+        await play(u, "familyAnswer", {
+          index,
+          given: u === alice ? solve(v.current) : null,
+        });
+      }
+    }
+    const scores = await see(bob);
+    assert.deepEqual(
+      scores.players.map((x) => x.rank),
+      [1, 2],
+    );
+    assert.equal(scores.questionList.length, 8);
+  }
+  room = (await family("live", true, [])).id;
+  const waiting = await play(0, "familyJoin");
+  await play(alice, "familyRemove", { seat: waiting.me });
+  assert.equal((await see(0)).me, "");
+  await play(alice, "familyCancel");
+  assert.equal((await sendFamily(0, "familyView"))[0], 404);
+  console.log(
+    "PASS invitation extensions, expiry, 11 simultaneous players, guest approval, room limits, private scores, history, timed turns and relaxed rankings.",
+  );
 } finally {
   await worker.dispose();
 }
