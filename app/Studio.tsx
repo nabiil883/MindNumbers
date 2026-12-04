@@ -123,11 +123,18 @@ import {
   tutorTurn,
   type Turn,
 } from "../lib/tutor";
+import {
+  ReasonCard,
+  ReasonGame,
+  ReasonProgress,
+  ReasonResult,
+} from "../components/Reasoning";
 import { Arena } from "../components/Arena";
 import { Journey } from "../components/Journey";
 import { accountFetch } from "../lib/request-account";
 import type { Viewer } from "../lib/identity";
 type View =
+  | "reason"
   | "arena"
   | "learn"
   | "lesson"
@@ -165,7 +172,7 @@ const id = () => crypto.randomUUID();
 const todayLabel = (v: View) =>
   v === "arena" || v === "progress" || v === "coach"
     ? v
-    : v === "learn" || v === "lesson" || v === "resources"
+    : v === "learn" || v === "reason" || v === "lesson" || v === "resources"
       ? "learn"
       : v === "reminders"
         ? "coach"
@@ -211,11 +218,14 @@ export default function Studio({ user }: { user: Viewer | null }) {
 type Sheet = { qs: Problem[]; back: View; resultId?: string };
 function readRoute(hasRound: boolean) {
   const [page, id] = location.hash.slice(1).split("/");
-  const lesson = page === "lesson" ? lessonById(id) : undefined;
+  const lesson =
+    page === "lesson" || page === "reason" ? lessonById(id) : undefined;
   const sheet =
     page === "worksheet" ? readLocal<Sheet | null>("worksheet", null) : null;
   const view: View = lesson
-    ? "lesson"
+    ? page === "reason"
+      ? "reason"
+      : "lesson"
     : sheet
       ? "worksheet"
       : (page === "round" || !page) && hasRound
@@ -312,8 +322,8 @@ function Home({ user }: { user: Viewer | null }) {
     if (active && view === "round" && v !== "round" && !active.graded)
       setActive((a) => (a ? { ...a, interrupted: true } : a));
     const hash =
-      v === "lesson"
-        ? "lesson/" + (lesson ?? selected).id
+      v === "lesson" || v === "reason"
+        ? v + "/" + (lesson ?? selected).id
         : v === "results" && session
           ? "results/" + session.id
           : v;
@@ -324,6 +334,7 @@ function Home({ user }: { user: Viewer | null }) {
     setEndAsk(false);
     window.scrollTo(0, 0);
   };
+  const openReason = (l: Lesson) => navigate("reason", l);
   const openLesson = (l: Lesson) => navigate("lesson", l);
   function routeFromHash() {
     const route = readRoute(!!readLocal("active", null));
@@ -1019,6 +1030,14 @@ function Home({ user }: { user: Viewer | null }) {
             now={now}
             level={level}
             onLevel={selectLevel}
+            reasoning={
+              <ReasonCard
+                data={data}
+                now={now}
+                level={level}
+                open={openReason}
+              />
+            }
             tutor={{ plan: personal, start: startTutor, done: tutorDone }}
             placement={startPlacement}
             start={() => run("daily", dailyConfig(level))}
@@ -1061,8 +1080,29 @@ function Home({ user }: { user: Viewer | null }) {
             practice={practice}
           />
         )}
+        {view === "reason" && (
+          <ReasonGame
+            key={selected.id}
+            lesson={selected}
+            data={data}
+            open={openReason}
+            back={() => navigate("learn")}
+            finish={(s) => {
+              persist(s);
+              openResult(s);
+            }}
+          />
+        )}
         {view === "learn" && (
           <Academy
+            reasoning={
+              <ReasonCard
+                data={data}
+                now={now}
+                level={level}
+                open={openReason}
+              />
+            }
             level={level}
             changeLevel={selectLevel}
             data={data}
@@ -1082,6 +1122,7 @@ function Home({ user }: { user: Viewer | null }) {
         )}
         {view === "lesson" && (
           <LessonPage
+            reason={() => openReason(selected)}
             key={selected.id}
             guest={!user}
             l={selected}
@@ -1139,6 +1180,7 @@ function Home({ user }: { user: Viewer | null }) {
                   start={startTutor}
                   learn={openLesson}
                 />
+                <ReasonProgress data={data} now={now} open={openReason} />
                 <StageProgress
                   history={data}
                   changes={timeline}
@@ -1504,7 +1546,19 @@ function Home({ user }: { user: Viewer | null }) {
             </button>
           </section>
         )}
-        {view === "results" && result && (
+        {view === "results" &&
+          result?.mode === "reason" &&
+          result.cfg.reason && (
+            <ReasonResult
+              result={result}
+              data={data}
+              now={now}
+              open={openReason}
+              learn={openLesson}
+              home={() => navigate("practice")}
+            />
+          )}
+        {view === "results" && result && result.mode !== "reason" && (
           <div className="narrow">
             <button className="back" onClick={() => navigate("practice")}>
               <ChevronLeft size={16} />
@@ -1625,6 +1679,12 @@ function Home({ user }: { user: Viewer | null }) {
                   onClick={() => openLesson(lessonById(result.cfg.lessonId)!)}
                 >
                   Reopen lesson <BookOpen size={15} />
+                </button>
+                <button
+                  className="btn light"
+                  onClick={() => openReason(lessonById(result.cfg.lessonId)!)}
+                >
+                  Spot the mistake
                 </button>
               </section>
             )}
