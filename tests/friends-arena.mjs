@@ -529,6 +529,123 @@ try {
   console.log(
     "PASS invitation extensions, expiry, 11 simultaneous players, guest approval, room limits, private scores, history, timed turns and relaxed rankings.",
   );
+  // Two sides share a room, with explicit delegation and individual difficulty.
+  const teamRoom = async (mode) =>
+    (
+      await ok(alice, "/arena", {
+        action: "familyCreate",
+        mode,
+        team: true,
+        teams: ["Suns", "Moons"],
+        level: 1,
+        seconds: 120,
+        codes: [b.profile.code],
+        access: "approval",
+      })
+    ).id;
+  const side = (u, side, seat) => play(u, "familySide", { side, seat });
+  const readyForTeam = (u, animal, level = 1, side = 0) =>
+    play(u, "familyReady", { animal, level, side, ready: true });
+  const blocked = async (...args) =>
+    assert.ok(
+      [400, 403, 409].includes((await sendFamily(...args))[0]),
+      args[1],
+    );
+  room = (await family("live")).id;
+  await blocked(alice, "familySide", { side: 0 });
+  await play(alice, "familyCancel");
+  room = await teamRoom("live");
+  const friendId = (await see(bob)).me;
+  await play(alice, "familyTeamNames", {
+    teams: ["  Golden   Lions ", "Owls"],
+  });
+  await blocked(alice, "familyTeamNames", { teams: ["Owls", "owls"] });
+  await blocked(bob, "familyTeamNames", { teams: ["One", "Two"] });
+  const child = await play(0, "familyJoin", { nickname: "Sunny" });
+  assert.deepEqual(child.teams, ["Suns", "Moons"]);
+  await blocked(0, "familySide", { side: 0 });
+  await play(alice, "familyAllow", { seat: child.me });
+  assert.deepEqual((await see(0)).teams, ["Golden Lions", "Owls"]);
+  await blocked(0, "familyReady", { ready: true, animal: 2, level: -1 });
+  await blocked(0, "familySide", { side: 1, seat: friendId });
+  await blocked(0, "familySide", { side: 2 });
+  await Promise.all([side(alice, 0), side(bob, 0), side(alice, 0, child.me)]);
+  await Promise.all([
+    readyForTeam(alice, 0),
+    readyForTeam(bob, 1),
+    readyForTeam(0, 2, -1),
+  ]);
+  await blocked(alice, "familyStart"); // No opponents
+  await side(bob, 1);
+  assert.equal((await see(bob)).players[1].ready, false);
+  await blocked(bob, "familyStart");
+  await blocked(0, "familyCaptain", { seat: child.me, side: 0 });
+  await blocked(alice, "familyCaptain", { seat: child.me, side: 1 });
+  await play(alice, "familyCaptain", { seat: friendId, side: 1 });
+  await side(bob, 0);
+  assert.equal((await see(bob)).players[1].captain, false);
+  await side(bob, 1);
+  await play(alice, "familyCaptain", { seat: friendId, side: 1 });
+  await blocked(bob, "familyCancel");
+  await blocked(bob, "familyStart"); // Switched and needs to confirm
+  await blocked(bob, "familyReady", {
+    animal: 1,
+    level: 1,
+    ready: true,
+    side: 0,
+  });
+  await readyForTeam(bob, 1, 1, 1);
+  const late = await play(1, "familyJoin");
+  assert.equal((await see(bob)).waitingApproval, true);
+  await blocked(bob, "familyStart");
+  await play(alice, "familyRemove", { seat: late.me });
+  const kickoff = await play(bob, "familyStart");
+  assert.equal(kickoff.host, false);
+  await blocked(0, "familySide", { side: 1 });
+  await blocked(alice, "familyCaptain", { seat: null, side: 1 });
+  await shiftRoom(6000);
+  const star = async (u, index) =>
+    play(u, "familyAnswer", { index, given: solve((await see(u)).current) });
+  await Promise.all([star(alice, 0), star(bob, 0), star(0, 0)]);
+  assert.deepEqual((await see(0)).standings, { totals: [2, 1], leader: null });
+  await Promise.all([star(alice, 1), star(bob, 1)]);
+  assert.deepEqual((await see(alice)).standings, { totals: [3, 2], leader: 1 });
+  await shiftRoom(125000);
+  const ended = await see(0);
+  assert.equal(ended.phase, "finished");
+  assert.deepEqual(ended.standings, { totals: [3, 2], leader: 1 });
+  assert.deepEqual(
+    ended.players.map((p) => p.side),
+    [0, 1, 0],
+  );
+  assert.ok(ended.players.every((p) => !p.name && p.rank === null));
+  assert.deepEqual(
+    (await ok(bob, "/arena")).families.find((c) => c.id === room).teams,
+    ended.teams,
+  );
+  for (const mode of ["timed", "classic"]) {
+    room = await teamRoom(mode);
+    await side(alice, 0);
+    await blocked(alice, "familyStart");
+    await side(bob, 1);
+    await play(alice, "familyStart");
+    for (const u of [alice, bob]) {
+      await play(u, "familyTurn");
+      if (mode === "timed") await shiftRoom(3500);
+      await blocked(u, "familySide", { side: 1 });
+      await star(u, 0);
+      assert.equal((await see(bob)).standings, null);
+      for (let index = 1; index < 8; index++)
+        await play(u, "familyAnswer", { index, given: null });
+    }
+    assert.deepEqual((await see(bob)).standings, {
+      totals: [1, 1],
+      leader: null,
+    });
+  }
+  console.log(
+    "PASS selectable sides, captains, mixed levels, fair uneven scores, switching, team locks, privacy, ties and replayed results.",
+  );
 } finally {
   await worker.dispose();
 }
