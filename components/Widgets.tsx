@@ -256,6 +256,7 @@ export function Weekly({ data, now }: { data: Session[]; now: number }) {
   );
 }
 export function Dashboard({
+  guide,
   reasoning,
   tutor,
   data,
@@ -289,6 +290,7 @@ export function Dashboard({
   level: number;
   onLevel: (n: number) => void;
   placement: () => void;
+  guide: React.ReactNode;
   reasoning: React.ReactNode;
   tutor: { plan: TutorPlan; start: StartTutor; done: boolean };
 }) {
@@ -535,6 +537,7 @@ export function Dashboard({
           </button>
         </section>
       )}
+      {guide}
       {reasoning}
       <div className="section-heading">
         <h2>Practice modes</h2>
@@ -716,10 +719,19 @@ export function Progress({
             <button className="history-row" key={s.id} onClick={() => open(s)}>
               <div>
                 <strong>
-                  {s.cfg.reason
-                    ? "Spot the mistake · " +
-                      lessonById(s.cfg.reason.lesson)?.title
-                    : (lessonById(s.cfg.lessonId)?.title ?? modes[s.mode])}
+                  {s.cfg.guided
+                    ? (s.cfg.guided.recall
+                        ? "Memory check · "
+                        : "Coaching · ") +
+                      prompt(
+                        s.cfg.guided.recall
+                          ? s.entries[0].q
+                          : s.cfg.guided.source,
+                      )
+                    : s.cfg.reason
+                      ? "Spot the mistake · " +
+                        lessonById(s.cfg.reason.lesson)?.title
+                      : (lessonById(s.cfg.lessonId)?.title ?? modes[s.mode])}
                 </strong>
                 <small>
                   {longDate(s.finished)} · Level {s.cfg.level}

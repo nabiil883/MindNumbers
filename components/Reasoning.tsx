@@ -479,13 +479,19 @@ const status = (due: number, now: number) =>
       ? "Ready to revisit"
       : "Next check · " + date(due);
 export function ReasonResult({
+  guide,
   result,
   data,
   now,
   open,
   learn,
   home,
-}: { result: Session; learn: Open; home: () => void } & History) {
+}: {
+  guide: () => void;
+  result: Session;
+  learn: Open;
+  home: () => void;
+} & History) {
   const r = result.cfg.reason!,
     l = lessonById(r.lesson)!,
     e = result.entries[0],
@@ -632,6 +638,9 @@ export function ReasonResult({
           <button className="btn light" onClick={() => learn(l)}>
             <BookOpen size={16} />
             Open lesson
+          </button>
+          <button className="btn light" onClick={guide}>
+            Coach me through this sum
           </button>
         </div>
       </section>
