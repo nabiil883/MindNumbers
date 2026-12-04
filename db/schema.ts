@@ -94,6 +94,7 @@ export const races = sqliteTable(
     created: integer("created").notNull(),
     active: text("active").unique(),
     recorded: integer("recorded").notNull().default(0),
+    extra_ms: integer("extra_ms").notNull().default(0),
     first_start: integer("first_start"),
     second_start: integer("second_start"),
     first: text("first").notNull().default("[]"),
@@ -102,5 +103,29 @@ export const races = sqliteTable(
   (t) => [
     index("races_by_creator").on(t.creator, t.created),
     index("races_by_opponent").on(t.opponent, t.created),
+  ],
+);
+
+export const familyRooms = sqliteTable(
+  "family_rooms",
+  {
+    id: text("id").primaryKey(),
+    revision: integer("revision").notNull().default(0),
+    purge_at: integer("purge_at").notNull(),
+    data: text("data").notNull(),
+  },
+  (t) => [index("family_expiry").on(t.purge_at)],
+);
+export const familyMembers = sqliteTable(
+  "family_members",
+  {
+    owner: text("owner").notNull(),
+    room: text("room")
+      .notNull()
+      .references(() => familyRooms.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.owner, t.room] }),
+    index("family_room_members").on(t.room),
   ],
 );
