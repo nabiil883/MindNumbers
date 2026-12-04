@@ -36,6 +36,7 @@ export const modes = {
   duel: "Friend challenge",
   focus: "Match practice",
   tutor: "Adaptive tutor",
+  memory: "Memory Lab",
   visual: "Visual lesson",
   guided: "Step-by-step coaching",
   reason: "Spot the mistake",
@@ -56,6 +57,7 @@ export type Config = {
 };
 export type Problem = { op: Op; a: number; b: number };
 export type Entry = {
+  memory?: import("./memory").MemoryMark;
   q: Problem;
   level?: number;
   given: number | null;

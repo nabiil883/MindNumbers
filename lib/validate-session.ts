@@ -10,6 +10,16 @@ const problem = z
   .object({ op: operation, a: number, b: number })
   .refine((q) => q.op !== "div" || q.b > 0);
 export const entry = z.object({
+  memory: z
+    .object({
+      skill: z.string().max(40),
+      confidence: z.enum(["guess", "unsure", "sure"]).nullable(),
+      applied: z.boolean(),
+      retry: z
+        .object({ q: problem, given: z.number().finite().min(-1e9).max(1e9) })
+        .optional(),
+    })
+    .optional(),
   q: problem,
   level: z.number().int().min(1).max(6).optional(),
   given: z.number().finite().min(-1e9).max(1e9).nullable(),
@@ -24,6 +34,7 @@ export const validSession = z
       "custom",
       "focus",
       "tutor",
+      "memory",
       "visual",
       "guided",
       "reason",
@@ -93,6 +104,33 @@ export const validSession = z
     complete: z.boolean(),
   })
   .superRefine((round, ctx) => {
+    if (round.mode === "memory" || round.entries.some((e) => e.memory)) {
+      const c = round.cfg;
+      if (
+        round.mode !== "memory" ||
+        ![3, 6, 9].includes(c.count) ||
+        round.complete !== (round.entries.length === c.count) ||
+        round.entries.length > c.count ||
+        c.lessonId ||
+        c.guided ||
+        c.reason ||
+        c.visual ||
+        c.focus ||
+        round.entries.some((e) => {
+          const l = lessonById(e.memory?.skill);
+          return (
+            !l ||
+            l.level !== e.level ||
+            l.level > c.level ||
+            !c.ops.includes(l.op) ||
+            [e.q, ...(e.memory?.retry ? [e.memory.retry.q] : [])].some(
+              (q) => q.op !== l.op || !supported(q),
+            )
+          );
+        })
+      )
+        ctx.addIssue({ code: "custom", message: "Invalid mixed review." });
+    }
     if (
       round.mode === "focus" &&
       (!round.cfg.focus ||

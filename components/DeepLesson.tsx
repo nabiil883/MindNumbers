@@ -7,6 +7,7 @@ import {
   MessagesSquare,
   NotebookPen,
 } from "lucide-react";
+import { CheckAnotherWay } from "./CheckAnotherWay";
 import material from "../lib/deep-material.json";
 import { books, lessonBrief, type Lesson } from "../lib/curriculum";
 import { studyLinks } from "../lib/study-links";
@@ -184,6 +185,7 @@ export function DeepLesson({
                 <p>{comparison.other}</p>
               </details>
             </div>
+            <CheckAnotherWay q={choices[example]} />
             <p className="vl-note">
               <b>Explain it aloud</b>
               <br />
