@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { useState } from "react";
+import {FamilyGuest} from "../components/FamilyRoom";
 import Studio from "../app/Studio";
 import { accountFetch, useHostedIdentity as setHostedIdentity } from "../lib/request-account";
 import type { Viewer } from "../lib/identity";
@@ -145,4 +146,8 @@ async function initialise() {
     unavailable();
   }
 }
-void initialise();
+const guestRoom=()=>/^#arena\/family\/([a-f0-9-]{36})\/guest$/i.exec(location.hash)?.[1];
+const room=guestRoom();
+window.addEventListener("hashchange",()=>{if(guestRoom()!==room)location.reload()});
+if(room)root.render(<FamilyGuest id={room}/>);
+else void initialise();

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { familyGuest, listFamilies } from "../lib/family-service.ts";
 import { listRaces } from "../lib/arena-races.ts";
 import { arenaRoutes } from "../lib/arena-service.ts";
 import { validSession } from "../lib/validate-session.ts";
@@ -29,6 +30,7 @@ function arenaDatabase(sql) {
     batch: jobs => sql.begin(async tx => { for (const job of jobs) await job.execute(tx); }),
   };
 }
+export const guestApi = (req,sql) => familyGuest(arenaDatabase(sql),req);
 export async function accountApi(req, sql, owner) {
   const url = new URL(req.url);
   if (url.pathname === "/api/arena") {
@@ -43,7 +45,7 @@ export async function accountApi(req, sql, owner) {
     if (read) {
       const offset = Number(url.searchParams.get("offset") || 0);
       if (!Number.isSafeInteger(offset) || offset < 0) return result({error:"Invalid page."},400);
-      if (offset === 0) await listRaces(arenaDatabase(sql), owner, true);
+      if (offset === 0) await Promise.all([listRaces(arenaDatabase(sql), owner, true),listFamilies(arenaDatabase(sql),owner)]);
       const rows = await sql.unsafe("SELECT data FROM practice_sessions WHERE owner=$1 ORDER BY finished DESC,id DESC LIMIT 100 OFFSET $2",[owner,offset]);
       return result({sessions:rows.map(r=>JSON.parse(r.data)),next:rows.length===100?offset+100:null});
     }
