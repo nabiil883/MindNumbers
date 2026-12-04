@@ -7,22 +7,15 @@ import {
   Sparkles,
   ChevronLeft,
   Check,
-  CalendarDays,
-  SlidersHorizontal,
-  Timer,
   RotateCcw,
   Lightbulb,
   Play,
   ListChecks,
   Clock3,
   Flag,
-  X,
   Flame,
   Layers3,
   Goal,
-  Pencil,
-  CheckCircle2,
-  Settings2,
   GraduationCap,
   Bell,
 } from "lucide-react";
@@ -40,7 +33,6 @@ import {
   levels,
   allowed,
   operations,
-  signs,
   modes,
   utcDay,
   deck,
@@ -114,6 +106,23 @@ import {
   focusSchedule,
   relatedLesson,
 } from "../lib/match-practice";
+import {
+  Explain,
+  StepGuide,
+  TutorFeedback,
+  TutorInvite,
+  TutorReport,
+  TutorResult,
+  coachFor,
+  type StartTutor,
+} from "../components/Tutor";
+import {
+  everyday,
+  tutorPlan,
+  tutorSize,
+  tutorTurn,
+  type Turn,
+} from "../lib/tutor";
 import { Arena } from "../components/Arena";
 import { Journey } from "../components/Journey";
 import { accountFetch } from "../lib/request-account";
@@ -143,6 +152,7 @@ type Active = {
   graded: boolean;
   hinted: boolean;
   interrupted?: boolean;
+  turn?: Pick<Turn, "level" | "reason">;
 };
 type SavedDrill = { name: string; cfg: Config };
 const defaults: Config = {
@@ -198,21 +208,78 @@ export default function Studio({ user }: { user: Viewer | null }) {
     </main>
   );
 }
+type Sheet = { qs: Problem[]; back: View; resultId?: string };
+function readRoute(hasRound: boolean) {
+  const [page, id] = location.hash.slice(1).split("/");
+  const lesson = page === "lesson" ? lessonById(id) : undefined;
+  const sheet =
+    page === "worksheet" ? readLocal<Sheet | null>("worksheet", null) : null;
+  const view: View = lesson
+    ? "lesson"
+    : sheet
+      ? "worksheet"
+      : (page === "round" || !page) && hasRound
+        ? "round"
+        : [
+              "practice",
+              "learn",
+              "coach",
+              "arena",
+              "progress",
+              "resources",
+              "reminders",
+              "results",
+              "setup",
+            ].includes(page)
+          ? (page as View)
+          : "practice";
+  return {
+    view,
+    lesson,
+    sheet,
+    resultId: page === "results" ? id : sheet?.resultId,
+  };
+}
+
+// Home mounts only after the account's local storage has been selected.
 function Home({ user }: { user: Viewer | null }) {
   const studioOrigin =
     typeof window === "undefined" ? "" : window.location.origin;
-  const [ready, setReady] = useState(false),
-    [now, setNow] = useState(0),
-    [view, setView] = useState<View>("practice");
-  const [selected, setSelected] = useState<Lesson>(lessons[0]);
+  const [data, setData] = useState<Session[]>(localHistory);
+  const [active, setActive] = useState<Active | null>(() => {
+    const a = readLocal<Active | null>("active", null);
+    return a && !data.some((s) => s.id === a.id)
+      ? { ...a, interrupted: !a.graded }
+      : null;
+  });
+  const [initial] = useState(() => readRoute(!!active));
+  const [now, setNow] = useState(Date.now),
+    [view, setView] = useState<View>(initial.view);
+  const [selected, setSelected] = useState<Lesson>(
+    initial.lesson ?? lessons[0],
+  );
   const [sprintFeedback, setSprintFeedback] = useState("");
-  const [data, setData] = useState<Session[]>([]),
-    [active, setActive] = useState<Active | null>(null),
-    [result, setResult] = useState<Session | null>(null);
-  const [setup, setSetup] = useState<"custom" | "sprint" | "review">("custom"),
-    [cfg, setCfg] = useState<Config>(defaults),
-    [legacyLevel, setLegacyLevel] = useState<number | null>(null);
-  const [changes, setChanges] = useState<StageChange[]>([]);
+  const [resultId, setResultId] = useState(initial.resultId);
+  const [storedResult, setStoredResult] = useState<Session | null>(null);
+  const result =
+    storedResult ??
+    (resultId
+      ? (data.find((s) => s.id === resultId) ?? null)
+      : view === "results"
+        ? (data[0] ?? null)
+        : null);
+  function setResult(s: Session | null) {
+    setStoredResult(s);
+    setResultId(s?.id);
+  }
+  const [setup, setSetup] = useState<"custom" | "sprint" | "review">(() =>
+      readLocal("setup-mode", "custom"),
+    ),
+    [cfg, setCfg] = useState<Config>(() => readLocal("config", defaults)),
+    [legacyLevel, setLegacyLevel] = useState<number | null>(() =>
+      readLocal("level", null),
+    );
+  const [changes, setChanges] = useState<StageChange[]>(stageHistory);
   const timeline = useMemo(() => stageTimeline(data, changes), [data, changes]);
   const level =
     timeline[0]?.level ??
@@ -226,13 +293,15 @@ function Home({ user }: { user: Viewer | null }) {
     qs?: Problem[];
     promotion?: boolean;
   } | null>(null);
-  const [saved, setSaved] = useState<SavedDrill[]>([]),
+  const [saved, setSaved] = useState<SavedDrill[]>(() =>
+      readLocal("drills", []),
+    ),
     [presetName, setPresetName] = useState(""),
-    [worksheet, setWorksheet] = useState<Problem[]>([]),
-    [sheetBack, setSheetBack] = useState<View>("setup");
+    [worksheet, setWorksheet] = useState<Problem[]>(initial.sheet?.qs ?? []),
+    [sheetBack, setSheetBack] = useState<View>(initial.sheet?.back ?? "setup");
   const [value, setValue] = useState(""),
     [error, setError] = useState(""),
-    [sync, setSync] = useState(""),
+    [sync, setSync] = useState(user ? "" : "Guest · saved on this device"),
     [endAsk, setEndAsk] = useState(false);
   const answerField = useRef<HTMLInputElement>(null),
     nextField = useRef<HTMLButtonElement>(null),
@@ -257,85 +326,46 @@ function Home({ user }: { user: Viewer | null }) {
   };
   const openLesson = (l: Lesson) => navigate("lesson", l);
   function routeFromHash() {
-    const [v, id] = window.location.hash.slice(1).split("/");
-    if (v === "lesson" && lessonById(id)) {
-      setSelected(lessonById(id)!);
-      setView("lesson");
-    } else if (v === "results") {
-      setResult(
-        id
-          ? readLocal<Session | null>("session:" + id, null)
-          : (localHistory()[0] ?? null),
-      );
-      setView("results");
-    } else if (
-      [
-        "practice",
-        "learn",
-        "coach",
-        "arena",
-        "progress",
-        "resources",
-        "reminders",
-      ].includes(v)
-    )
-      setView(v as View);
-    else if (v === "setup") {
-      setSetup(readLocal("setup-mode", "custom"));
-      setView("setup");
-    } else if (v === "worksheet") {
-      const sheet = readLocal<{
-        qs: Problem[];
-        back: View;
-        resultId?: string;
-      } | null>("worksheet", null);
-      if (sheet) {
-        setWorksheet(sheet.qs);
-        setSheetBack(sheet.back);
-        if (sheet.resultId)
-          setResult(readLocal("session:" + sheet.resultId, null));
-        setView("worksheet");
-      } else setView("practice");
-    } else if (v === "round" && readLocal("active", null)) setView("round");
-    else setView("practice");
+    const route = readRoute(!!readLocal("active", null));
+    setView(route.view);
+    if (route.lesson) setSelected(route.lesson);
+    if (route.view === "setup") setSetup(readLocal("setup-mode", "custom"));
+    if (route.sheet) {
+      setWorksheet(route.sheet.qs);
+      setSheetBack(route.sheet.back);
+    }
+    if (route.view === "results" || route.sheet) {
+      setStoredResult(null);
+      setResultId(route.resultId);
+    }
     setEndAsk(false);
     setError("");
     window.scrollTo(0, 0);
   }
-  const refresh = useCallback(async () => {
-    if (!user) {
-      setSync("Guest · saved on this device");
-      return;
-    }
-    const [history, stages] = await Promise.allSettled([
-      syncHistory(),
-      syncStages(),
-    ]);
-    if (history.status === "fulfilled")
-      setData((old) => mergeHistory(old, history.value));
-    if (stages.status === "fulfilled")
-      setChanges((old) => [
-        ...new Map([...old, ...stages.value].map((c) => [c.id, c])).values(),
-      ]);
-    setSync(
-      history.status === "fulfilled" && stages.status === "fulfilled"
-        ? "History synced"
-        : "History on this device",
+  const syncVersion = useRef(0);
+  const refresh = useCallback(() => {
+    if (!user) return;
+    const version = ++syncVersion.current;
+    return Promise.allSettled([syncHistory(), syncStages()]).then(
+      ([history, stages]) => {
+        if (version !== syncVersion.current) return;
+        if (history.status === "fulfilled")
+          setData((old) => mergeHistory(old, history.value));
+        if (stages.status === "fulfilled")
+          setChanges((old) => [
+            ...new Map(
+              [...old, ...stages.value].map((c) => [c.id, c]),
+            ).values(),
+          ]);
+        setSync(
+          history.status === "fulfilled" && stages.status === "fulfilled"
+            ? "History synced"
+            : "History on this device",
+        );
+      },
     );
   }, [user]);
   useEffect(() => {
-    setNow(Date.now());
-    setData(localHistory());
-    setSaved(readLocal("drills", []));
-    setCfg(readLocal("config", defaults));
-    setLegacyLevel(readLocal<number | null>("level", null));
-    setChanges(stageHistory());
-    const a = readLocal<Active | null>("active", null);
-    if (a && !localHistory().some((s) => s.id === a.id)) {
-      setActive({ ...a, interrupted: !a.graded });
-      if (!location.hash || location.hash === "#round") setView("round");
-      else routeFromHash();
-    } else routeFromHash();
     function interruptTiming() {
       if (document.hidden)
         setActive((a) => (a && !a.graded ? { ...a, interrupted: true } : a));
@@ -346,7 +376,6 @@ function Home({ user }: { user: Viewer | null }) {
     }
     document.addEventListener("visibilitychange", interruptTiming);
     window.addEventListener("popstate", revisit);
-    setReady(true);
     refresh();
     window.addEventListener("focus", refresh);
     window.addEventListener("online", refresh);
@@ -358,22 +387,15 @@ function Home({ user }: { user: Viewer | null }) {
     };
   }, [refresh]);
   useEffect(() => {
-    if (view !== "results" || result) return;
-    const roundId = window.location.hash.split("/")[1];
-    const match = roundId ? data.find((s) => s.id === roundId) : data[0];
-    if (match) setResult(match);
-  }, [view, result, data]);
+    setLocal("active", active);
+  }, [active]);
   useEffect(() => {
-    if (ready) setLocal("active", active);
-  }, [active, ready]);
-  useEffect(() => {
-    if (!ready) return;
     const t = setInterval(
       () => setNow(Date.now()),
       active?.mode === "sprint" ? 200 : 1000,
     );
     return () => clearInterval(t);
-  }, [ready, active?.mode]);
+  }, [active?.mode]);
   useEffect(() => {
     if (view === "round") {
       if (active?.graded) nextField.current?.focus();
@@ -425,6 +447,7 @@ function Home({ user }: { user: Viewer | null }) {
       mode !== "placement" &&
       mode !== "review" &&
       mode !== "focus" &&
+      mode !== "tutor" &&
       c.level !== level
     )
       selectLevel(c.level);
@@ -433,8 +456,13 @@ function Home({ user }: { user: Viewer | null }) {
     const t = Date.now(),
       day = utcDay(t),
       seed = mode === "daily" ? day + "-daily-v1-" + c.level : id();
-    const questions =
-      mode === "placement"
+    const turn =
+      mode === "tutor"
+        ? tutorTurn(c.level, data, [], seed, c.focus, !!qs?.length)
+        : undefined;
+    const questions = turn
+      ? [turn.q]
+      : mode === "placement"
         ? [placementQuestion(1, 0, seed)]
         : (qs ?? deck(c, mode === "sprint" ? 50 : c.count, seed));
     if (!questions.length) return;
@@ -444,6 +472,7 @@ function Home({ user }: { user: Viewer | null }) {
       mode,
       cfg: c,
       qs: questions,
+      turn,
       entries: [],
       started: t,
       since: t,
@@ -463,7 +492,7 @@ function Home({ user }: { user: Viewer | null }) {
         setData((old) => mergeHistory(old, [session]));
         const stored = saveLocally(session);
         if (stored) {
-          setSync("Syncing history…");
+          setSync(user ? "Syncing history…" : "Guest · saved on this device");
           refresh();
         } else {
           scopedFetch("/api/practice", {
@@ -480,7 +509,7 @@ function Home({ user }: { user: Viewer | null }) {
         }
       }
     },
-    [refresh],
+    [refresh, user],
   );
   const finish = useCallback(
     (a: Active, complete: boolean) => {
@@ -536,12 +565,14 @@ function Home({ user }: { user: Viewer | null }) {
     [persist],
   );
   useEffect(() => {
-    if (
-      active?.mode === "sprint" &&
-      now >= active.started + active.cfg.duration * 1000
-    )
-      finish(active, true);
-  }, [active, now, finish]);
+    if (active?.mode !== "sprint") return;
+    const delay = Math.max(
+      0,
+      active.started + active.cfg.duration * 1000 - Date.now(),
+    );
+    const deadline = window.setTimeout(() => finish(active, true), delay);
+    return () => window.clearTimeout(deadline);
+  }, [active, finish]);
   function grade(skip = false) {
     if (!active || active.graded) return;
     if (
@@ -563,7 +594,7 @@ function Home({ user }: { user: Viewer | null }) {
         level:
           active.mode === "placement"
             ? placementStep(active.entries).level
-            : active.cfg.level,
+            : (active.turn?.level ?? active.cfg.level),
         given,
         ms: active.interrupted ? 0 : Math.max(1, t - active.since),
         hinted: active.hinted,
@@ -631,6 +662,28 @@ function Home({ user }: { user: Viewer | null }) {
   }
   function next() {
     if (!active) return;
+    if (active.mode === "tutor" && active.entries.length < tutorSize) {
+      const turn = tutorTurn(
+        active.cfg.level,
+        data,
+        active.entries,
+        active.id,
+        active.cfg.focus,
+      );
+      setValue("");
+      setError("");
+      setActive({
+        ...active,
+        turn,
+        qs: [...active.qs, turn.q],
+        graded: false,
+        hinted: false,
+        since: Date.now(),
+        interrupted: false,
+      });
+      window.scrollTo(0, 0);
+      return;
+    }
     if (active.entries.length >= active.qs.length && active.mode !== "sprint") {
       finish(active, true);
       return;
@@ -679,13 +732,17 @@ function Home({ user }: { user: Viewer | null }) {
     setLocal("drills", next);
     setPresetName("");
   }
-  const planTime = Math.floor(now / 60000) * 60000;
+  // Include a just-finished round immediately, even between minute ticks.
+  const planTime = Math.max(
+    Math.floor(now / 60000) * 60000,
+    data[0]?.finished ?? 0,
+  );
   const studyPlan = useMemo(
-    () => recommend(data, level, Date.now(), timeline.length > 0),
+    () => recommend(data, level, planTime, timeline.length > 0),
     [data, level, planTime, timeline],
   );
   const due = useMemo(
-      () => reviewQueue(historyAt(data, level), Date.now()),
+      () => reviewQueue(historyAt(data, level), planTime),
       [data, level, planTime],
     ),
     nav = todayLabel(view);
@@ -694,14 +751,16 @@ function Home({ user }: { user: Viewer | null }) {
     roundLesson = lessonById(active?.cfg.lessonId),
     tip = q ? (roundLesson ? lessonMethod(roundLesson, q) : method(q)) : null,
     last = active?.entries[active.entries.length - 1];
+  const capacity =
+    active?.mode === "tutor" ? tutorSize : (active?.qs.length ?? 0);
+  const appliedTutor = active?.mode === "tutor" && idx === tutorSize - 1;
   const practical =
     !!roundLesson && active?.mode === "lesson" && idx === active.qs.length - 1;
   const recent = active?.entries ?? [],
     currentStreak = [...recent].reverse().findIndex((e) => !right(e)),
     streak = currentStreak < 0 ? recent.length : currentStreak;
   const evidence = useMemo(
-    () =>
-      coachingContext(data, level, Date.now(), data[0], timeline.length > 0),
+    () => coachingContext(data, level, planTime, data[0], timeline.length > 0),
     [data, level, planTime, timeline],
   );
   const readingLesson =
@@ -729,6 +788,26 @@ function Home({ user }: { user: Viewer | null }) {
         ops: [...new Set(qs.map((q) => q.op))],
       },
       qs,
+    );
+  };
+  const personal = useMemo(
+    () => tutorPlan(data, level, planTime),
+    [data, level, planTime],
+  );
+  const tutorDone = data.some(
+    (s) => s.mode === "tutor" && s.complete && s.day === utcDay(now),
+  );
+  const startTutor: StartTutor = (target, recall = false, stage = level) => {
+    run(
+      "tutor",
+      {
+        level: stage,
+        ops: allowed(stage),
+        count: tutorSize,
+        duration: 0,
+        focus: target,
+      },
+      recall && target ? [target] : undefined,
     );
   };
   const checks = useMemo(() => focusSchedule(data), [data]);
@@ -814,6 +893,12 @@ function Home({ user }: { user: Viewer | null }) {
   }
   const roundBrief = useMemo(() => {
     if (!result) return "";
+    if (result.mode === "tutor" && result.entries.length) {
+      const target =
+        result.entries.find((e) => !right(e) || e.hinted) ??
+        [...result.entries].sort((a, b) => b.ms - a.ms)[0];
+      return brief([result]) + "\n" + coachFor(target);
+    }
     if (result.mode === "focus" && result.cfg.focus) {
       const target = result.cfg.focus;
       const lesson = lessonById(relatedLesson(target));
@@ -882,807 +967,821 @@ function Home({ user }: { user: Viewer | null }) {
         </div>
       </header>
       <main className="shell">
-        {!ready ? (
-          <div className="title-row">
-            <h1>Practice studio</h1>
-          </div>
-        ) : (
+        {pendingStart && (
+          <section className="notice swap-round" role="alert">
+            <h2>Switch rounds?</h2>
+            <p>
+              Your {active ? modes[active.mode].toLowerCase() : "round"} is
+              open. Keep the answers you have marked and start{" "}
+              {modes[pendingStart.mode].toLowerCase()}, or carry on with the
+              open round.
+            </p>
+            <div className="actions">
+              <button
+                className="btn blue"
+                onClick={() => {
+                  if (active) finish(active, false);
+                  const p = pendingStart;
+                  setPendingStart(null);
+                  run(p.mode, p.c, p.qs, true, p.promotion);
+                }}
+              >
+                Save and switch
+              </button>
+              <button
+                className="btn light"
+                onClick={() => {
+                  setPendingStart(null);
+                  if (active) navigate("round");
+                }}
+              >
+                Keep current round
+              </button>
+            </div>
+          </section>
+        )}
+        {active &&
+          view !== "round" &&
+          (view !== "practice" || active.cfg.level !== level) && (
+            <div className="resume-bar">
+              <span>
+                Your {modes[active.mode].toLowerCase()} is in progress.
+              </span>
+              <button className="btn dark" onClick={() => navigate("round")}>
+                Resume session
+              </button>
+            </div>
+          )}
+        {view === "practice" && upcoming[0]?.due <= now && memoryCheck}
+        {view === "practice" && (
+          <Dashboard
+            data={data}
+            now={now}
+            level={level}
+            onLevel={selectLevel}
+            tutor={{ plan: personal, start: startTutor, done: tutorDone }}
+            placement={startPlacement}
+            start={() => run("daily", dailyConfig(level))}
+            setup={goSetup}
+            coach={() => navigate("coach")}
+            learn={openLesson}
+            remind={() => navigate("reminders")}
+            plan={studyPlan}
+            startPlan={() => startPlan(studyPlan)}
+            openResult={openResult}
+            activeRound={
+              active &&
+              (active.cfg.level === level || active.mode === "placement")
+                ? {
+                    title:
+                      lessonById(active.cfg.lessonId)?.title ??
+                      modes[active.mode],
+                    count: active.entries.length,
+                    level: active.cfg.level,
+                  }
+                : null
+            }
+            resume={() => navigate("round")}
+          />
+        )}
+        {view === "practice" && upcoming[0]?.due > now && memoryCheck}
+        {view === "practice" && (
+          <Journey
+            data={data}
+            now={now}
+            openArena={() => navigate("arena")}
+            openLearn={() => navigate("learn")}
+          />
+        )}
+        {view === "arena" && (
+          <Arena
+            user={user}
+            level={level}
+            onFinish={refresh}
+            practice={practice}
+          />
+        )}
+        {view === "learn" && (
+          <Academy
+            level={level}
+            changeLevel={selectLevel}
+            data={data}
+            now={now}
+            open={openLesson}
+            resources={() => navigate("resources")}
+          />
+        )}
+        {view === "resources" && (
           <>
-            {pendingStart && (
-              <section className="notice swap-round" role="alert">
-                <h2>Switch rounds?</h2>
+            <button className="back" onClick={() => navigate("learn")}>
+              <ChevronLeft size={16} />
+              Learning studio
+            </button>
+            <Resources open={openLesson} />
+          </>
+        )}
+        {view === "lesson" && (
+          <LessonPage
+            key={selected.id}
+            guest={!user}
+            l={selected}
+            record={(entry) => {
+              const t = Date.now();
+              persist({
+                id: id(),
+                mode: "example",
+                cfg: {
+                  level: selected.level,
+                  lessonId: selected.id,
+                  scale: 2,
+                  count: 1,
+                  ops: [selected.op],
+                  duration: 0,
+                },
+                day: utcDay(t),
+                finished: t,
+                elapsed: entry.ms,
+                entries: [{ ...entry, level: selected.level }],
+                complete: true,
+              });
+            }}
+            data={data}
+            now={now}
+            origin={studioOrigin}
+            evidence={
+              (data.length ? brief(data.slice(0, 1)) + "\n" : "") + evidence
+            }
+            back={() => navigate("learn")}
+            resources={() => navigate("resources")}
+            start={(count) => practiseLesson(selected, count)}
+            recall={() => practiseLesson(selected)}
+          />
+        )}
+        {view === "reminders" && (
+          <div className="narrow">
+            <button className="back" onClick={() => navigate("practice")}>
+              <ChevronLeft size={16} />
+              Practice studio
+            </button>
+            <h1>Practice reminders</h1>
+            <Reminders origin={studioOrigin} />
+          </div>
+        )}
+        {view === "progress" && (
+          <Progress
+            journey={
+              <>
+                <TutorReport
+                  key={level}
+                  data={data}
+                  level={level}
+                  now={now}
+                  start={startTutor}
+                  learn={openLesson}
+                />
+                <StageProgress
+                  history={data}
+                  changes={timeline}
+                  level={level}
+                  place={startPlacement}
+                  plan={studyPlan}
+                  next={() => startPlan(studyPlan)}
+                />
+              </>
+            }
+            data={data}
+            now={now}
+            open={openResult}
+            repeat={(c) => run("sprint", c)}
+            setup={() => goSetup("sprint")}
+          />
+        )}
+        {view === "setup" && (
+          <div className="narrow">
+            <button className="back" onClick={() => navigate("practice")}>
+              <ChevronLeft size={16} />
+              Practice studio
+            </button>
+            <h1>{modes[setup]}</h1>
+            {setup === "review" ? (
+              <section className="panel content">
+                <div className="accent-icon">
+                  <RotateCcw />
+                </div>
+                <h2>
+                  {due.length
+                    ? due.length + " ready to review"
+                    : "Your review queue is clear"}
+                </h2>
                 <p>
-                  Your {active ? modes[active.mode].toLowerCase() : "round"} is
-                  open. Keep the answers you have marked and start{" "}
-                  {modes[pendingStart.mode].toLowerCase()}, or carry on with the
-                  open round.
+                  Missed, skipped and hinted questions appear here. Solve one
+                  unaided to see it again in a day, then three days later. A
+                  third unaided recall retires it.
+                </p>
+                {due.length ? (
+                  <button className="btn blue" onClick={reviewStart}>
+                    <Play size={16} />
+                    Review {Math.min(20, due.length)} questions
+                  </button>
+                ) : (
+                  <button
+                    className="btn blue"
+                    onClick={() => run("daily", dailyConfig(level))}
+                  >
+                    Start daily workout
+                  </button>
+                )}
+              </section>
+            ) : (
+              <section className="panel content">
+                <h2>Session settings</h2>
+                {setup === "sprint" && (
+                  <p>
+                    Each correct answer without a hint earns one point. Finish
+                    the timer to save a sprint record.
+                  </p>
+                )}
+                <div className="config-form">
+                  <ConfigForm cfg={cfg} change={updateConfig} mode={setup} />
+                </div>
+                <div className="actions">
+                  <button className="btn blue" onClick={() => run(setup, cfg)}>
+                    <Play size={16} fill="currentColor" />
+                    Start {setup === "sprint" ? "sprint" : "drill"}
+                  </button>
+                  <button
+                    className="btn light"
+                    onClick={() =>
+                      showSheet(deck(cfg, cfg.count, id()), "setup")
+                    }
+                  >
+                    <ListChecks size={16} />
+                    Worksheet
+                  </button>
+                </div>
+                <details className="saved">
+                  <summary>
+                    Saved drill settings
+                    {saved.length ? " (" + saved.length + ")" : ""}
+                  </summary>
+                  <label className="field-title" htmlFor="preset">
+                    Save these settings on this device
+                  </label>
+                  <div className="inline-form">
+                    <input
+                      id="preset"
+                      placeholder="e.g. Multiplication warm-up"
+                      maxLength={50}
+                      value={presetName}
+                      onChange={(e) => setPresetName(e.target.value)}
+                    />
+                    <button
+                      disabled={!presetName.trim()}
+                      className="btn light"
+                      onClick={storePreset}
+                    >
+                      Save
+                    </button>
+                  </div>
+                  {saved.map((p) => (
+                    <button
+                      className="history-row"
+                      key={p.name}
+                      onClick={() => updateConfig(p.cfg)}
+                    >
+                      <strong>{p.name}</strong>
+                      <small>Use settings</small>
+                    </button>
+                  ))}
+                </details>
+              </section>
+            )}
+          </div>
+        )}
+        {view === "round" && active && q && tip && (
+          <div className="narrow">
+            <div className="round-heading">
+              <div>
+                <div className="date-line">
+                  <Layers3 size={15} />
+                  {stageLabel(
+                    active.mode === "placement"
+                      ? placementStep(active.entries).level
+                      : (active.turn?.level ?? active.cfg.level),
+                  )}
+                </div>
+                <h1>{roundLesson?.title ?? modes[active.mode]}</h1>
+              </div>
+              <button
+                className="btn light"
+                onClick={() => {
+                  setEndAsk(!endAsk);
+                  if (!active.graded)
+                    setActive({ ...active, interrupted: true });
+                }}
+              >
+                End round
+              </button>
+            </div>
+            {endAsk && (
+              <div role="alert" className="notice">
+                <p>
+                  Finish here? Your marked answers will count towards your
+                  progress.
                 </p>
                 <div className="actions">
                   <button
-                    className="btn blue"
-                    onClick={() => {
-                      if (active) finish(active, false);
-                      const p = pendingStart;
-                      setPendingStart(null);
-                      run(p.mode, p.c, p.qs, true, p.promotion);
-                    }}
-                  >
-                    Save and switch
-                  </button>
-                  <button
-                    className="btn light"
-                    onClick={() => {
-                      setPendingStart(null);
-                      if (active) navigate("round");
-                    }}
-                  >
-                    Keep current round
-                  </button>
-                </div>
-              </section>
-            )}
-            {active &&
-              view !== "round" &&
-              (view !== "practice" || active.cfg.level !== level) && (
-                <div className="resume-bar">
-                  <span>
-                    Your {modes[active.mode].toLowerCase()} is in progress.
-                  </span>
-                  <button
                     className="btn dark"
-                    onClick={() => navigate("round")}
+                    onClick={() =>
+                      finish(
+                        active,
+                        active.mode !== "sprint" &&
+                          active.mode !== "placement" &&
+                          active.entries.length === capacity,
+                      )
+                    }
                   >
-                    Resume session
+                    Finish now
                   </button>
-                </div>
-              )}
-            {view === "practice" && upcoming[0]?.due <= now && memoryCheck}
-            {view === "practice" && (
-              <Dashboard
-                data={data}
-                now={now}
-                level={level}
-                onLevel={selectLevel}
-                placement={startPlacement}
-                start={() => run("daily", dailyConfig(level))}
-                setup={goSetup}
-                coach={() => navigate("coach")}
-                learn={openLesson}
-                remind={() => navigate("reminders")}
-                plan={studyPlan}
-                startPlan={() => startPlan(studyPlan)}
-                openResult={openResult}
-                activeRound={
-                  active &&
-                  (active.cfg.level === level || active.mode === "placement")
-                    ? {
-                        title:
-                          lessonById(active.cfg.lessonId)?.title ??
-                          modes[active.mode],
-                        count: active.entries.length,
-                        level: active.cfg.level,
-                      }
-                    : null
-                }
-                resume={() => navigate("round")}
-              />
-            )}
-            {view === "practice" && upcoming[0]?.due > now && memoryCheck}
-            {view === "practice" && (
-              <Journey
-                data={data}
-                now={now}
-                openArena={() => navigate("arena")}
-                openLearn={() => navigate("learn")}
-              />
-            )}
-            {view === "arena" && (
-              <Arena
-                user={user}
-                level={level}
-                onFinish={refresh}
-                practice={practice}
-              />
-            )}
-            {view === "learn" && (
-              <Academy
-                level={level}
-                changeLevel={selectLevel}
-                data={data}
-                now={now}
-                open={openLesson}
-                resources={() => navigate("resources")}
-              />
-            )}
-            {view === "resources" && (
-              <>
-                <button className="back" onClick={() => navigate("learn")}>
-                  <ChevronLeft size={16} />
-                  Learning studio
-                </button>
-                <Resources open={openLesson} />
-              </>
-            )}
-            {view === "lesson" && (
-              <LessonPage
-                key={selected.id}
-                guest={!user}
-                l={selected}
-                record={(entry) => {
-                  const t = Date.now();
-                  persist({
-                    id: id(),
-                    mode: "example",
-                    cfg: {
-                      level: selected.level,
-                      lessonId: selected.id,
-                      scale: 2,
-                      count: 1,
-                      ops: [selected.op],
-                      duration: 0,
-                    },
-                    day: utcDay(t),
-                    finished: t,
-                    elapsed: entry.ms,
-                    entries: [{ ...entry, level: selected.level }],
-                    complete: true,
-                  });
-                }}
-                data={data}
-                now={now}
-                origin={studioOrigin}
-                evidence={
-                  (data.length ? brief(data.slice(0, 1)) + "\n" : "") + evidence
-                }
-                back={() => navigate("learn")}
-                resources={() => navigate("resources")}
-                start={(count) => practiseLesson(selected, count)}
-                recall={() => practiseLesson(selected)}
-              />
-            )}
-            {view === "reminders" && (
-              <div className="narrow">
-                <button className="back" onClick={() => navigate("practice")}>
-                  <ChevronLeft size={16} />
-                  Practice studio
-                </button>
-                <h1>Practice reminders</h1>
-                <Reminders origin={studioOrigin} />
-              </div>
-            )}
-            {view === "progress" && (
-              <Progress
-                journey={
-                  <StageProgress
-                    history={data}
-                    changes={timeline}
-                    level={level}
-                    place={startPlacement}
-                    plan={studyPlan}
-                    next={() => startPlan(studyPlan)}
-                  />
-                }
-                data={data}
-                now={now}
-                open={openResult}
-                repeat={(c) => run("sprint", c)}
-                setup={() => goSetup("sprint")}
-              />
-            )}
-            {view === "setup" && (
-              <div className="narrow">
-                <button className="back" onClick={() => navigate("practice")}>
-                  <ChevronLeft size={16} />
-                  Practice studio
-                </button>
-                <h1>{modes[setup]}</h1>
-                {setup === "review" ? (
-                  <section className="panel content">
-                    <div className="accent-icon">
-                      <RotateCcw />
-                    </div>
-                    <h2>
-                      {due.length
-                        ? due.length + " ready to review"
-                        : "Your review queue is clear"}
-                    </h2>
-                    <p>
-                      Missed, skipped and hinted questions appear here. Solve
-                      one unaided to see it again in a day, then three days
-                      later. A third unaided recall retires it.
-                    </p>
-                    {due.length ? (
-                      <button className="btn blue" onClick={reviewStart}>
-                        <Play size={16} />
-                        Review {Math.min(20, due.length)} questions
-                      </button>
-                    ) : (
-                      <button
-                        className="btn blue"
-                        onClick={() => run("daily", dailyConfig(level))}
-                      >
-                        Start daily workout
-                      </button>
-                    )}
-                  </section>
-                ) : (
-                  <section className="panel content">
-                    <h2>Session settings</h2>
-                    {setup === "sprint" && (
-                      <p>
-                        Each correct answer without a hint earns one point.
-                        Finish the timer to save a sprint record.
-                      </p>
-                    )}
-                    <div className="config-form">
-                      <ConfigForm
-                        cfg={cfg}
-                        change={updateConfig}
-                        mode={setup}
-                      />
-                    </div>
-                    <div className="actions">
-                      <button
-                        className="btn blue"
-                        onClick={() => run(setup, cfg)}
-                      >
-                        <Play size={16} fill="currentColor" />
-                        Start {setup === "sprint" ? "sprint" : "drill"}
-                      </button>
-                      <button
-                        className="btn light"
-                        onClick={() =>
-                          showSheet(deck(cfg, cfg.count, id()), "setup")
-                        }
-                      >
-                        <ListChecks size={16} />
-                        Worksheet
-                      </button>
-                    </div>
-                    <details className="saved">
-                      <summary>
-                        Saved drill settings
-                        {saved.length ? " (" + saved.length + ")" : ""}
-                      </summary>
-                      <label className="field-title" htmlFor="preset">
-                        Save these settings on this device
-                      </label>
-                      <div className="inline-form">
-                        <input
-                          id="preset"
-                          placeholder="e.g. Multiplication warm-up"
-                          maxLength={50}
-                          value={presetName}
-                          onChange={(e) => setPresetName(e.target.value)}
-                        />
-                        <button
-                          disabled={!presetName.trim()}
-                          className="btn light"
-                          onClick={storePreset}
-                        >
-                          Save
-                        </button>
-                      </div>
-                      {saved.map((p) => (
-                        <button
-                          className="history-row"
-                          key={p.name}
-                          onClick={() => updateConfig(p.cfg)}
-                        >
-                          <strong>{p.name}</strong>
-                          <small>Use settings</small>
-                        </button>
-                      ))}
-                    </details>
-                  </section>
-                )}
-              </div>
-            )}
-            {view === "round" && active && q && tip && (
-              <div className="narrow">
-                <div className="round-heading">
-                  <div>
-                    <div className="date-line">
-                      <Layers3 size={15} />
-                      {stageLabel(
-                        active.mode === "placement"
-                          ? placementStep(active.entries).level
-                          : active.cfg.level,
-                      )}
-                    </div>
-                    <h1>{roundLesson?.title ?? modes[active.mode]}</h1>
-                  </div>
                   <button
                     className="btn light"
-                    onClick={() => {
-                      setEndAsk(!endAsk);
-                      if (!active.graded)
-                        setActive({ ...active, interrupted: true });
-                    }}
+                    onClick={() => setEndAsk(false)}
                   >
-                    End round
+                    Keep practising
                   </button>
                 </div>
-                {endAsk && (
-                  <div role="alert" className="notice">
-                    <p>
-                      Finish here? Your marked answers will count towards your
-                      progress.
-                    </p>
-                    <div className="actions">
-                      <button
-                        className="btn dark"
-                        onClick={() =>
-                          finish(
-                            active,
-                            active.mode !== "sprint" &&
-                              active.mode !== "placement" &&
-                              active.entries.length === active.qs.length,
+              </div>
+            )}
+            <div className="live-strip">
+              <span>
+                <ListChecks size={16} />
+                {active.mode === "sprint" || active.mode === "placement"
+                  ? "Question " + (idx + 1)
+                  : idx + 1 + " of " + capacity}
+              </span>
+              <span>
+                <Flame size={16} />
+                {streak} in a row
+              </span>
+              <span>
+                <Goal size={16} />
+                {recent.length
+                  ? Math.round(
+                      (100 * recent.filter(right).length) / recent.length,
+                    ) + "%"
+                  : "—"}
+              </span>
+              <span>
+                <Clock3 size={16} />
+                {active.mode === "sprint"
+                  ? Math.max(
+                      0,
+                      Math.ceil(
+                        (active.started + active.cfg.duration * 1000 - now) /
+                          1000,
+                      ),
+                    ) + "s left"
+                  : "Untimed"}
+              </span>
+            </div>
+            {active.turn && (
+              <div className="tutor-reason" role="status">
+                <Sparkles size={17} />
+                <span>{active.turn.reason}</span>
+              </div>
+            )}
+            <section className="panel question-card">
+              <div className="progress-line">
+                <i
+                  style={{
+                    width:
+                      (active.mode === "sprint"
+                        ? Math.min(
+                            100,
+                            (now - active.started) / 10 / active.cfg.duration,
                           )
-                        }
-                      >
-                        Finish now
-                      </button>
-                      <button
-                        className="btn light"
-                        onClick={() => setEndAsk(false)}
-                      >
-                        Keep practising
-                      </button>
-                    </div>
+                        : (100 * active.entries.length) /
+                          (active.mode === "placement" ? 18 : capacity)) + "%",
+                  }}
+                />
+              </div>
+              <div className="question-label">
+                {active.mode === "placement" ? "Placement · " : ""}
+                {practical || appliedTutor
+                  ? "Apply the method"
+                  : q.op === "root"
+                    ? "Square root · nearest whole number"
+                    : operations[q.op]}
+              </div>
+              <h2
+                className={
+                  practical || appliedTutor ? "applied-question" : "equation"
+                }
+              >
+                {appliedTutor
+                  ? everyday(q)
+                  : practical && roundLesson
+                    ? application(roundLesson, q)
+                    : prompt(q)}
+              </h2>
+              {!active.graded ? (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    grade();
+                  }}
+                >
+                  <label className="sr" htmlFor="answer">
+                    Your answer
+                  </label>
+                  <input
+                    autoComplete="off"
+                    id="answer"
+                    inputMode="decimal"
+                    ref={answerField}
+                    placeholder="Your answer"
+                    value={value}
+                    onChange={(e) => setValue(e.target.value)}
+                  />
+                  <button className="btn blue" type="submit">
+                    {active.mode === "placement"
+                      ? "Submit answer"
+                      : "Check answer"}
+                  </button>
+                  <div className="form-error" role="alert">
+                    {error}
                   </div>
-                )}
-                <div className="live-strip">
-                  <span>
-                    <ListChecks size={16} />
-                    {active.mode === "sprint" || active.mode === "placement"
-                      ? "Question " + (idx + 1)
-                      : idx + 1 + " of " + active.qs.length}
-                  </span>
-                  <span>
-                    <Flame size={16} />
-                    {streak} in a row
-                  </span>
-                  <span>
-                    <Goal size={16} />
-                    {recent.length
+                  <div className="question-actions">
+                    {active.mode !== "placement" && (
+                      <button
+                        type="button"
+                        className="text-btn"
+                        onClick={() => setActive({ ...active, hinted: true })}
+                      >
+                        <Lightbulb size={16} />
+                        Get a hint
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="text-btn muted"
+                      onClick={() => grade(true)}
+                    >
+                      Skip question
+                    </button>
+                  </div>
+                  {active.hinted && (
+                    <aside className="hint">
+                      <b>{tip.name}</b>
+                      <p>{tip.hint}</p>
+                      {active.mode === "tutor" && <StepGuide key={idx} q={q} />}
+                    </aside>
+                  )}
+                </form>
+              ) : (
+                last && (
+                  <div className="feedback" aria-live="polite">
+                    <strong className={right(last) ? "good" : "miss"}>
+                      {right(last)
+                        ? "Correct"
+                        : last.given === null
+                          ? "Skipped"
+                          : "Your answer was " + last.given}{" "}
+                      · {answer(q)}
+                    </strong>
+                    {active.mode === "tutor" && <TutorFeedback entry={last} />}
+                    <div className="worked">
+                      <b>{tip.name}</b>
+                      {tip.steps.map((step, i) => (
+                        <div key={i}>{step}</div>
+                      ))}
+                    </div>
+                    {active.mode === "tutor" && (
+                      <Explain key={idx} entry={last} />
+                    )}
+                    <button ref={nextField} className="btn blue" onClick={next}>
+                      {active.entries.length === capacity &&
+                      active.mode !== "sprint"
+                        ? "See results"
+                        : "Next question"}
+                    </button>
+                  </div>
+                )
+              )}
+            </section>
+            {active.mode === "sprint" && sprintFeedback && (
+              <p className="sprint-feedback" role="status">
+                Previous answer · {sprintFeedback}
+              </p>
+            )}
+            {active.mode !== "placement" && (
+              <div className="round-coach">
+                <CoachLink
+                  text={
+                    active.mode === "tutor" && active.graded && last
+                      ? coachFor(last)
+                      : brief([], q)
+                  }
+                  onOpen={() => {
+                    if (!active.graded) setActive({ ...active, hinted: true });
+                  }}
+                  label="Ask ChatGPT about this question"
+                />
+              </div>
+            )}
+          </div>
+        )}
+        {view === "results" && !result && (
+          <section className="panel content narrow">
+            <h1>Round results</h1>
+            <p>
+              {sync
+                ? "This round is unavailable in your current history."
+                : "Loading your round…"}
+            </p>
+            <button className="btn light" onClick={() => navigate("progress")}>
+              Open progress
+            </button>
+          </section>
+        )}
+        {view === "results" && result && (
+          <div className="narrow">
+            <button className="back" onClick={() => navigate("practice")}>
+              <ChevronLeft size={16} />
+              Practice studio
+            </button>
+            <div className="date-line">
+              <Flag size={16} />
+              {lessonById(result.cfg.lessonId)?.title ?? modes[result.mode]} ·
+              Level {result.cfg.level}
+            </div>
+            <h1>
+              {result.mode === "placement" && result.complete
+                ? "Your starting level"
+                : result.complete
+                  ? "Round complete"
+                  : "Round summary"}
+            </h1>
+            {result.mode === "placement" && (
+              <div className="placement-result panel content">
+                <h2>
+                  {result.complete
+                    ? stageLabel(result.cfg.level)
+                    : "Placement unfinished"}
+                </h2>
+                <p>
+                  {result.complete
+                    ? "This was set automatically from your unaided answers. Your next practice and lessons use this stage."
+                    : "Your marked answers are saved. Finish a new placement check to receive a level."}
+                </p>
+                <ul className="placement-bands">
+                  {levels.map((name, i) => {
+                    const tested = result.entries.filter(
+                      (e) => e.level === i + 1,
+                    );
+                    return tested.length ? (
+                      <li key={name}>
+                        <span>{stageLabel(i + 1)}</span>
+                        <b>
+                          {tested.filter(right).length}/{tested.length} correct
+                        </b>
+                      </li>
+                    ) : null;
+                  })}
+                </ul>
+              </div>
+            )}
+            <section className="panel content">
+              <h2>
+                {result.entries.length ? "Your results" : "No answers recorded"}
+              </h2>
+              <div className="result-stats">
+                <div>
+                  <b>
+                    {correctCount(result)}/{result.entries.length}
+                  </b>
+                  <small>Correct</small>
+                </div>
+                <div>
+                  <b>
+                    {result.entries.length
                       ? Math.round(
-                          (100 * recent.filter(right).length) / recent.length,
+                          (100 * correctCount(result)) / result.entries.length,
                         ) + "%"
                       : "—"}
-                  </span>
-                  <span>
-                    <Clock3 size={16} />
-                    {active.mode === "sprint"
-                      ? Math.max(
-                          0,
-                          Math.ceil(
-                            (active.started +
-                              active.cfg.duration * 1000 -
-                              now) /
-                              1000,
-                          ),
-                        ) + "s left"
-                      : "Untimed"}
-                  </span>
+                  </b>
+                  <small>Accuracy</small>
                 </div>
-                <section className="panel question-card">
-                  <div className="progress-line">
-                    <i
-                      style={{
-                        width:
-                          (active.mode === "sprint"
-                            ? Math.min(
-                                100,
-                                (now - active.started) /
-                                  10 /
-                                  active.cfg.duration,
-                              )
-                            : (100 * active.entries.length) /
-                              (active.mode === "placement"
-                                ? 18
-                                : active.qs.length)) + "%",
-                      }}
-                    />
-                  </div>
-                  <div className="question-label">
-                    {active.mode === "placement" ? "Placement · " : ""}
-                    {practical
-                      ? "Apply the method"
-                      : q.op === "root"
-                        ? "Square root · nearest whole number"
-                        : operations[q.op]}
-                  </div>
-                  <h2 className={practical ? "applied-question" : "equation"}>
-                    {practical && roundLesson
-                      ? application(roundLesson, q)
-                      : prompt(q)}
-                  </h2>
-                  {!active.graded ? (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        grade();
-                      }}
-                    >
-                      <label className="sr" htmlFor="answer">
-                        Your answer
-                      </label>
-                      <input
-                        autoComplete="off"
-                        id="answer"
-                        inputMode="decimal"
-                        ref={answerField}
-                        placeholder="Your answer"
-                        value={value}
-                        onChange={(e) => setValue(e.target.value)}
-                      />
-                      <button className="btn blue" type="submit">
-                        {active.mode === "placement"
-                          ? "Submit answer"
-                          : "Check answer"}
-                      </button>
-                      <div className="form-error" role="alert">
-                        {error}
-                      </div>
-                      <div className="question-actions">
-                        {active.mode !== "placement" && (
-                          <button
-                            type="button"
-                            className="text-btn"
-                            onClick={() =>
-                              setActive({ ...active, hinted: true })
-                            }
-                          >
-                            <Lightbulb size={16} />
-                            Get a hint
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className="text-btn muted"
-                          onClick={() => grade(true)}
-                        >
-                          Skip question
-                        </button>
-                      </div>
-                      {active.hinted && (
-                        <aside className="hint">
-                          <b>{tip.name}</b>
-                          <p>{tip.hint}</p>
-                        </aside>
-                      )}
-                    </form>
-                  ) : (
-                    last && (
-                      <div className="feedback" aria-live="polite">
-                        <strong className={right(last) ? "good" : "miss"}>
-                          {right(last)
-                            ? "Correct"
-                            : last.given === null
-                              ? "Skipped"
-                              : "Your answer was " + last.given}{" "}
-                          · {answer(q)}
-                        </strong>
-                        <div className="worked">
-                          <b>{tip.name}</b>
-                          {tip.steps.map((step, i) => (
-                            <div key={i}>{step}</div>
-                          ))}
-                        </div>
-                        <button
-                          ref={nextField}
-                          className="btn blue"
-                          onClick={next}
-                        >
-                          {active.entries.length === active.qs.length &&
-                          active.mode !== "sprint"
-                            ? "See results"
-                            : "Next question"}
-                        </button>
-                      </div>
-                    )
-                  )}
-                </section>
-                {active.mode === "sprint" && sprintFeedback && (
-                  <p className="sprint-feedback" role="status">
-                    Previous answer · {sprintFeedback}
-                  </p>
-                )}
-                {active.mode !== "placement" && (
-                  <div className="round-coach">
-                    <CoachLink
-                      text={brief([], q)}
-                      onOpen={() => {
-                        if (!active.graded)
-                          setActive({ ...active, hinted: true });
-                      }}
-                      label="Ask ChatGPT about this question"
-                    />
-                  </div>
-                )}
+                <div>
+                  <b>{seconds(pace(result.entries))}</b>
+                  <small>Median unaided solve</small>
+                </div>
+                <div>
+                  <b>
+                    {(result.mode === "coach" || result.mode === "example") &&
+                    !result.elapsed
+                      ? "—"
+                      : timeLabel(result.elapsed)}
+                  </b>
+                  <small>
+                    {result.mode === "sprint"
+                      ? "Sprint time"
+                      : "Answering time"}
+                  </small>
+                </div>
               </div>
+              <div className="actions">
+                <CoachLink text={roundBrief} label="Coach me on this round" />
+                <Copy value={roundBrief} label="Copy for this chat" />
+              </div>
+            </section>
+            {result.mode === "sprint" && (
+              <SprintComparison
+                round={result}
+                history={data}
+                repeat={(c) => run("sprint", c)}
+              />
             )}
-            {view === "results" && !result && (
-              <section className="panel content narrow">
-                <h1>Round results</h1>
-                <p>
-                  {sync
-                    ? "This round is unavailable in your current history."
-                    : "Loading your round…"}
+            {result.cfg.lessonId && lessonById(result.cfg.lessonId) && (
+              <section className="panel content">
+                <h2>Explain your method</h2>
+                <p>{lessonById(result.cfg.lessonId)!.explain}</p>
+                <p className="small">
+                  {(() => {
+                    const status = lessonState(
+                      lessonById(result.cfg.lessonId)!,
+                      data,
+                      now,
+                    );
+                    return status.ready
+                      ? "Have another go when you are ready."
+                      : status.due
+                        ? "Next recall: " + longDate(status.due) + "."
+                        : "Finish a five-question set to schedule a recall check.";
+                  })()}
                 </p>
                 <button
-                  className="btn light"
-                  onClick={() => navigate("progress")}
+                  className="text-btn"
+                  onClick={() => openLesson(lessonById(result.cfg.lessonId)!)}
                 >
-                  Open progress
+                  Reopen lesson <BookOpen size={15} />
                 </button>
               </section>
             )}
-            {view === "results" && result && (
-              <div className="narrow">
-                <button className="back" onClick={() => navigate("practice")}>
-                  <ChevronLeft size={16} />
-                  Practice studio
-                </button>
-                <div className="date-line">
-                  <Flag size={16} />
-                  {lessonById(result.cfg.lessonId)?.title ??
-                    modes[result.mode]}{" "}
-                  · Level {result.cfg.level}
-                </div>
-                <h1>
-                  {result.mode === "placement" && result.complete
-                    ? "Your starting level"
-                    : result.complete
-                      ? "Round complete"
-                      : "Round summary"}
-                </h1>
-                {result.mode === "placement" && (
-                  <div className="placement-result panel content">
-                    <h2>
-                      {result.complete
-                        ? stageLabel(result.cfg.level)
-                        : "Placement unfinished"}
-                    </h2>
-                    <p>
-                      {result.complete
-                        ? "This was set automatically from your unaided answers. Your next practice and lessons use this stage."
-                        : "Your marked answers are saved. Finish a new placement check to receive a level."}
-                    </p>
-                    <ul className="placement-bands">
-                      {levels.map((name, i) => {
-                        const tested = result.entries.filter(
-                          (e) => e.level === i + 1,
-                        );
-                        return tested.length ? (
-                          <li key={name}>
-                            <span>{stageLabel(i + 1)}</span>
-                            <b>
-                              {tested.filter(right).length}/{tested.length}{" "}
-                              correct
-                            </b>
-                          </li>
-                        ) : null;
-                      })}
-                    </ul>
-                  </div>
-                )}
-                <section className="panel content">
-                  <h2>
-                    {result.entries.length
-                      ? "Your results"
-                      : "No answers recorded"}
-                  </h2>
-                  <div className="result-stats">
+            {result.mode === "tutor" && (
+              <TutorResult
+                result={result}
+                start={startTutor}
+                progress={() => navigate("progress")}
+                learn={openLesson}
+              />
+            )}
+            {result.mode === "focus" && result.cfg.focus ? (
+              <FocusResult
+                result={result}
+                check={checks.get(focusId(result.cfg.level, result.cfg.focus))}
+                now={now}
+                actions={practice}
+                arena={() => navigate("arena")}
+              />
+            ) : (
+              <Recommendation
+                plan={resultPlan}
+                start={() => startPlan(resultPlan)}
+                secondary={openLesson}
+              />
+            )}
+            {!!result.entries.length && (
+              <section className="panel content">
+                <h2>Question review</h2>
+                {result.entries.map((e, i) => (
+                  <details className="answer-row" key={i}>
+                    <summary>
+                      <span className={right(e) ? "good" : "miss"}>
+                        {right(e) ? (
+                          <Check size={17} />
+                        ) : (
+                          <RotateCcw size={16} />
+                        )}
+                      </span>
+                      <b>{prompt(e.q)}</b>
+                      <span>
+                        {(result.mode === "placement" ||
+                          result.mode === "tutor") &&
+                          "L" + e.level + " · "}
+                        {e.given ?? "Skipped"}
+                        {e.hinted ? " · hint" : ""} ·{" "}
+                        {e.ms > 0 ? seconds(e.ms) : "time unavailable"}
+                      </span>
+                    </summary>
                     <div>
-                      <b>
-                        {correctCount(result)}/{result.entries.length}
-                      </b>
-                      <small>Correct</small>
+                      <strong>
+                        Answer {answer(e.q)} · {resultMethod(e.q).name}
+                      </strong>
+                      {resultMethod(e.q).steps.map((x, j) => (
+                        <p key={j}>{x}</p>
+                      ))}
                     </div>
-                    <div>
-                      <b>
-                        {result.entries.length
-                          ? Math.round(
-                              (100 * correctCount(result)) /
-                                result.entries.length,
-                            ) + "%"
-                          : "—"}
-                      </b>
-                      <small>Accuracy</small>
-                    </div>
-                    <div>
-                      <b>{seconds(pace(result.entries))}</b>
-                      <small>Median unaided solve</small>
-                    </div>
-                    <div>
-                      <b>
-                        {(result.mode === "coach" ||
-                          result.mode === "example") &&
-                        !result.elapsed
-                          ? "—"
-                          : timeLabel(result.elapsed)}
-                      </b>
-                      <small>
-                        {result.mode === "sprint"
-                          ? "Sprint time"
-                          : "Answering time"}
-                      </small>
-                    </div>
-                  </div>
-                  <div className="actions">
-                    <CoachLink
-                      text={roundBrief}
-                      label="Coach me on this round"
-                    />
-                    <Copy value={roundBrief} label="Copy for this chat" />
-                  </div>
-                </section>
-                {result.mode === "sprint" && (
-                  <SprintComparison
-                    round={result}
-                    history={data}
-                    repeat={(c) => run("sprint", c)}
-                  />
-                )}
-                {result.cfg.lessonId && lessonById(result.cfg.lessonId) && (
-                  <section className="panel content">
-                    <h2>Explain your method</h2>
-                    <p>{lessonById(result.cfg.lessonId)!.explain}</p>
-                    <p className="small">
-                      {(() => {
-                        const status = lessonState(
-                          lessonById(result.cfg.lessonId)!,
-                          data,
-                          now,
-                        );
-                        return status.ready
-                          ? "Have another go when you are ready."
-                          : status.due
-                            ? "Next recall: " + longDate(status.due) + "."
-                            : "Finish a five-question set to schedule a recall check.";
-                      })()}
-                    </p>
+                  </details>
+                ))}
+                <div className="actions">
+                  <button
+                    className="btn light"
+                    onClick={() =>
+                      showSheet(
+                        result.entries.map((e) => e.q),
+                        "results",
+                      )
+                    }
+                  >
+                    <ListChecks size={16} />
+                    Worksheet
+                  </button>
+                  {due.length > 0 && (
                     <button
-                      className="text-btn"
-                      onClick={() =>
-                        openLesson(lessonById(result.cfg.lessonId)!)
-                      }
+                      className="btn light"
+                      onClick={() => goSetup("review")}
                     >
-                      Reopen lesson <BookOpen size={15} />
+                      Review mistakes
                     </button>
-                  </section>
-                )}
-                {result.mode === "focus" && result.cfg.focus ? (
-                  <FocusResult
-                    result={result}
-                    check={checks.get(
-                      focusId(result.cfg.level, result.cfg.focus),
-                    )}
-                    now={now}
-                    actions={practice}
-                    arena={() => navigate("arena")}
-                  />
-                ) : (
-                  <Recommendation
-                    plan={resultPlan}
-                    start={() => startPlan(resultPlan)}
-                    secondary={openLesson}
-                  />
-                )}
-                {!!result.entries.length && (
-                  <section className="panel content">
-                    <h2>Question review</h2>
-                    {result.entries.map((e, i) => (
-                      <details className="answer-row" key={i}>
-                        <summary>
-                          <span className={right(e) ? "good" : "miss"}>
-                            {right(e) ? (
-                              <Check size={17} />
-                            ) : (
-                              <RotateCcw size={16} />
-                            )}
-                          </span>
-                          <b>{prompt(e.q)}</b>
-                          <span>
-                            {result.mode === "placement" &&
-                              "L" + e.level + " · "}
-                            {e.given ?? "Skipped"}
-                            {e.hinted ? " · hint" : ""} ·{" "}
-                            {e.ms > 0 ? seconds(e.ms) : "time unavailable"}
-                          </span>
-                        </summary>
-                        <div>
-                          <strong>
-                            Answer {answer(e.q)} · {resultMethod(e.q).name}
-                          </strong>
-                          {resultMethod(e.q).steps.map((x, j) => (
-                            <p key={j}>{x}</p>
-                          ))}
-                        </div>
-                      </details>
-                    ))}
-                    <div className="actions">
-                      <button
-                        className="btn light"
-                        onClick={() =>
-                          showSheet(
-                            result.entries.map((e) => e.q),
-                            "results",
-                          )
-                        }
-                      >
-                        <ListChecks size={16} />
-                        Worksheet
-                      </button>
-                      {due.length > 0 && (
-                        <button
-                          className="btn light"
-                          onClick={() => goSetup("review")}
-                        >
-                          Review mistakes
-                        </button>
-                      )}
-                    </div>
-                  </section>
-                )}
-              </div>
-            )}
-            {view === "worksheet" && (
-              <div className="narrow">
-                <Worksheet qs={worksheet} close={() => navigate(sheetBack)} />
-              </div>
-            )}
-            {view === "coach" && (
-              <div className="narrow">
-                <div className="date-line">
-                  <Sparkles size={16} />
-                  Guided practice
+                  )}
                 </div>
-                <h1>ChatGPT coach</h1>
-                <section className="panel content coach-panel">
-                  <div className="coach-symbol">
-                    <Sparkles />
-                  </div>
-                  <h2>Work through it together</h2>
-                  <p>
-                    Open a coaching chat with your recent scores and tricky
-                    questions. Explain your method, get a hint, then try a
-                    similar calculation.
-                  </p>
-                  <div className="actions">
-                    <CoachLink text={coachText} />
-                    <Copy value={coachText} label="Copy for this chat" />
-                  </div>
-                  <p className="small">
-                    Choose your examples, copy your lesson and paste it into
-                    ChatGPT Study mode. Your tutor will wait for your answer.
-                  </p>
-                </section>
-                <div className="coach-shortcuts">
-                  <button
-                    className="btn light"
-                    onClick={() => navigate("learn")}
-                  >
-                    <GraduationCap size={17} />
-                    Book-guided lessons
-                  </button>
-                  <button
-                    className="btn light"
-                    onClick={() => navigate("reminders")}
-                  >
-                    <Bell size={17} />
-                    Practice reminders
-                  </button>
-                </div>
-                <details className="panel content">
-                  <summary>Preview the coaching notes</summary>
-                  <p className="prewrap">{coachText}</p>
-                </details>
-              </div>
+              </section>
             )}
-          </>
+          </div>
+        )}
+        {view === "worksheet" && (
+          <div className="narrow">
+            <Worksheet qs={worksheet} close={() => navigate(sheetBack)} />
+          </div>
+        )}
+        {view === "coach" && (
+          <div className="narrow">
+            <div className="date-line">
+              <Sparkles size={16} />
+              Guided practice
+            </div>
+            <h1>Your maths coach</h1>
+            <TutorInvite plan={personal} start={startTutor} done={tutorDone} />
+            <details className="panel content tutor-rules">
+              <summary>How the tutor adapts</summary>
+              <p>
+                Eight untimed questions start at your selected level. A miss or
+                a hint brings another example. Two independent answers at the
+                same level can unlock a harder question. A slower answer can
+                bring extra practice when there are enough comparable times.
+              </p>
+              <p>
+                Difficulty stays within one level of your starting point. The
+                last question uses an everyday situation. Completed rounds count
+                towards your daily streak.
+              </p>
+              <p>
+                NumberSense chooses questions using your saved results. For a
+                conversation about your reasoning, use the optional ChatGPT
+                Study mode link below.
+              </p>
+              <button className="text-btn" onClick={() => navigate("progress")}>
+                Open my technique map
+              </button>
+            </details>
+            <section className="panel content coach-panel">
+              <div className="coach-symbol">
+                <Sparkles />
+              </div>
+              <h2>Work through it with ChatGPT</h2>
+              <p>
+                Open a coaching chat with your recent scores and tricky
+                questions. Explain your method, get a hint, then try a similar
+                calculation.
+              </p>
+              <div className="actions">
+                <CoachLink text={coachText} />
+                <Copy value={coachText} label="Copy for this chat" />
+              </div>
+              <p className="small">
+                Choose your examples, copy your lesson and paste it into ChatGPT
+                Study mode. Your tutor will wait for your answer.
+              </p>
+            </section>
+            <div className="coach-shortcuts">
+              <button className="btn light" onClick={() => navigate("learn")}>
+                <GraduationCap size={17} />
+                Book-guided lessons
+              </button>
+              <button
+                className="btn light"
+                onClick={() => navigate("reminders")}
+              >
+                <Bell size={17} />
+                Practice reminders
+              </button>
+            </div>
+            <details className="panel content">
+              <summary>Preview the coaching notes</summary>
+              <p className="prewrap">{coachText}</p>
+            </details>
+          </div>
         )}
       </main>
       <footer className="footer">

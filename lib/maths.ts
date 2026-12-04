@@ -35,6 +35,7 @@ export const modes = {
   coach: "Coached practice",
   duel: "Friend challenge",
   focus: "Match practice",
+  tutor: "Adaptive tutor",
   lesson: "Lesson practice",
 } as const;
 export type Mode = keyof typeof modes;
@@ -252,7 +253,9 @@ export function method(q: Problem): Method {
           (add ? "up." : "back."),
         steps: [
           "Start at " + a + ". Each step changes the number by one.",
-          Array.from({ length: b + 1 }, (_, i) => a + (add ? i : -i)).join(" → "),
+          Array.from({ length: b + 1 }, (_, i) => a + (add ? i : -i)).join(
+            " → ",
+          ),
         ],
       };
     }
@@ -456,7 +459,11 @@ export function reviewQueue(sessions: Session[], now = Date.now()) {
         old = map.get(k);
       if (!right(e) || e.hinted) {
         map.set(k, { q: e.q, stage: 0, due: s.finished });
-      } else if (old && s.mode === "review" && old.due <= s.finished) {
+      } else if (
+        old &&
+        (s.mode === "review" || s.mode === "tutor") &&
+        old.due <= s.finished
+      ) {
         if (old.stage === 2) map.delete(k);
         else
           map.set(k, {
@@ -473,7 +480,9 @@ export function reviewQueue(sessions: Session[], now = Date.now()) {
 }
 export function dailyStreak(sessions: Session[], now = Date.now()) {
   const days = new Set(
-    sessions.filter((s) => s.mode === "daily" && s.complete).map((s) => s.day),
+    sessions
+      .filter((s) => (s.mode === "daily" || s.mode === "tutor") && s.complete)
+      .map((s) => s.day),
   );
   let n = 0,
     t = now;
@@ -525,7 +534,9 @@ export function brief(sessions: Session[], focus?: Problem) {
       lines.push(
         "Of my independently correct answers in this session, " +
           prompt(longest.q) +
-          " took the longest (" + (longest.ms / 1000).toFixed(1) + " seconds).",
+          " took the longest (" +
+          (longest.ms / 1000).toFixed(1) +
+          " seconds).",
       );
     }
     if (errors.length)

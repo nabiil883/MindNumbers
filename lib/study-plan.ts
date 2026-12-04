@@ -60,13 +60,7 @@ export function lessonState(l: Lesson, sessions: Session[], now: number) {
 }
 export type Plan = {
   kind:
-    | "baseline"
-    | "promote"
-    | "review"
-    | "lesson"
-    | "recall"
-    | "speed"
-    | "mixed";
+    "baseline" | "promote" | "review" | "lesson" | "recall" | "speed" | "mixed";
   title: string;
   reason: string;
   action: string;
@@ -107,7 +101,7 @@ export function recommend(
         promotion.correct +
         " of " +
         promotion.total +
-        " questions unaided across two mixed rounds at Level " +
+        " questions unaided across two mixed rounds starting at Level " +
         level +
         ". Try six questions at the next stage.",
       action: "Move up and practise",
@@ -141,10 +135,10 @@ export function recommend(
       level: scheduled.l.level,
       lesson: scheduled.l,
     };
-  const comparable = latest
+  const comparable = historyAt(latest, level)
     .filter(
       (s) =>
-        s.cfg.level === level &&
+        (s.cfg.level === level || s.mode === "tutor") &&
         s.cfg.scale === 2 &&
         !s.cfg.lessonId &&
         s.mode !== "review" &&

@@ -1,3 +1,5 @@
+import type { TutorPlan } from "../lib/tutor";
+import type { StartTutor } from "./Tutor";
 import {
   historyAt,
   stageNotes,
@@ -24,7 +26,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { lessons, lessonById, type Lesson } from "../lib/curriculum";
-import { pace, seconds, nextLessonFor, type Plan } from "../lib/study-plan";
+import { pace, seconds, type Plan } from "../lib/study-plan";
 import { SprintHistory } from "./Sprints";
 import { Abacus, TileArt } from "./Artwork";
 import {
@@ -253,6 +255,7 @@ export function Weekly({ data, now }: { data: Session[]; now: number }) {
   );
 }
 export function Dashboard({
+  tutor,
   data,
   now,
   start,
@@ -284,6 +287,7 @@ export function Dashboard({
   level: number;
   onLevel: (n: number) => void;
   placement: () => void;
+  tutor: { plan: TutorPlan; start: StartTutor; done: boolean };
 }) {
   const due = reviewQueue(historyAt(data, level), now).length;
   const today = utcDay(now);
@@ -295,6 +299,9 @@ export function Dashboard({
       s.day === today &&
       s.complete,
   );
+  const adaptive =
+    !activeRound && plan.kind !== "baseline" && plan.kind !== "promote";
+  const beginTutor = () => tutor.start(tutor.plan.target, tutor.plan.recall);
   const latest = data[0];
   const methodLesson =
     plan.lesson ?? lessons.find((l) => l.level === level && l.op === plan.op);
@@ -360,9 +367,17 @@ export function Dashboard({
           <div className="daily-content">
             <span className="daily-tag">
               <span />
-              {activeRound ? "In progress" : "Recommended for you"}
+              {activeRound
+                ? "In progress"
+                : adaptive
+                  ? tutor.done
+                    ? "Adaptive tutor · Practised today"
+                    : "Today’s adaptive tutor"
+                  : "Recommended for you"}
             </span>
-            <h2>{activeRound?.title ?? plan.title}</h2>
+            <h2>
+              {activeRound?.title ?? (adaptive ? tutor.plan.title : plan.title)}
+            </h2>
             <p>
               {activeRound
                 ? "Level " +
@@ -372,64 +387,151 @@ export function Dashboard({
                   (activeRound.count === 1
                     ? " answer marked"
                     : " answers marked")
-                : plan.reason}
+                : adaptive
+                  ? tutor.plan.reason
+                  : plan.reason}
             </p>
+            {adaptive && (
+              <div className="hero-route">
+                8 questions · Untimed · Adapts as you go
+              </div>
+            )}
             <div className="hero-actions">
               <button
                 className="btn cream"
-                onClick={activeRound ? resume : startPlan}
+                onClick={
+                  activeRound ? resume : adaptive ? beginTutor : startPlan
+                }
               >
-                {activeRound ? "Resume session" : plan.action}
+                {activeRound
+                  ? "Resume session"
+                  : adaptive
+                    ? "Start adaptive practice"
+                    : plan.action}
                 <ArrowRight size={16} />
               </button>
-              {!activeRound && methodLesson && plan.kind !== "lesson" && (
+              {adaptive && (
+                <button className="hero-method" onClick={coach}>
+                  How it works
+                </button>
+              )}
+              {!activeRound &&
+                !adaptive &&
+                methodLesson &&
+                plan.kind !== "lesson" && (
+                  <button
+                    className="hero-method"
+                    onClick={() => learn(methodLesson)}
+                  >
+                    Explore a method
+                  </button>
+                )}
+            </div>
+          </div>
+        </section>
+        {adaptive ? (
+          <section className="daily-side panel next-side">
+            <div className="daily-side-head">
+              <span className="section-kicker">Next step</span>
+              <span className="streak">
+                <Flame size={14} />
+                {dailyStreak(data, now)} day streak
+              </span>
+            </div>
+            <h2>{plan.title}</h2>
+            <p>{plan.reason}</p>
+            <div className="actions">
+              <button className="text-btn" onClick={startPlan}>
+                {plan.action}
+                <ChevronRight size={16} />
+              </button>
+              {methodLesson && plan.kind !== "lesson" && (
                 <button
-                  className="hero-method"
+                  className="text-btn"
                   onClick={() => learn(methodLesson)}
                 >
                   Explore a method
                 </button>
               )}
             </div>
-          </div>
-        </section>
-        <section className="daily-side panel">
-          <div className="daily-side-head">
-            <span className="daily-calendar">
-              <CalendarDays size={20} />
-            </span>
-            <span className="streak">
-              <Flame size={14} />
-              {dailyStreak(data, now)} day streak
-            </span>
-          </div>
-          <h2>Daily workout</h2>
-          <p>
-            {completed
-              ? correctCount(completed) +
-                "/" +
-                completed.entries.length +
-                " correct in today’s workout."
-              : "Twelve mixed questions, one at a time. Take as long as you need."}
-          </p>
-          <div className="daily-side-bottom">
-            <small>
-              Level {level} · {completed ? "Completed" : "Untimed"}
-            </small>
-            {completed || !activeRound ? (
-              <button
-                className="text-btn"
-                onClick={() => (completed ? openResult(completed) : start())}
-              >
-                {completed ? "View results" : "Start workout"}
-                <ChevronRight size={16} />
-              </button>
-            ) : (
-              <small>Round in progress</small>
-            )}
-          </div>
-        </section>
+          </section>
+        ) : (
+          <section className="daily-side panel">
+            <div className="daily-side-head">
+              <span className="daily-calendar">
+                <CalendarDays size={20} />
+              </span>
+              <span className="streak">
+                <Flame size={14} />
+                {dailyStreak(data, now)} day streak
+              </span>
+            </div>
+            <h2>Daily workout</h2>
+            <p>
+              {completed
+                ? correctCount(completed) +
+                  "/" +
+                  completed.entries.length +
+                  " correct in today’s workout."
+                : "Twelve mixed questions, one at a time. Take as long as you need."}
+            </p>
+            <div className="daily-side-bottom">
+              <small>
+                Level {level} · {completed ? "Completed" : "Untimed"}
+              </small>
+              {completed || !activeRound ? (
+                <button
+                  className="text-btn"
+                  onClick={() => (completed ? openResult(completed) : start())}
+                >
+                  {completed ? "View results" : "Start workout"}
+                  <ChevronRight size={16} />
+                </button>
+              ) : (
+                <small>Round in progress</small>
+              )}
+            </div>
+          </section>
+        )}
       </div>
+      {!activeRound && !adaptive && (
+        <section className="panel tutor-shortcut">
+          <div>
+            <b>Adaptive tutor</b>
+            <p>
+              Eight questions that adjust to your answers. Finish with an
+              everyday problem.
+            </p>
+          </div>
+          <button className="btn blue" onClick={beginTutor}>
+            Start adaptive practice <ArrowRight size={16} />
+          </button>
+        </section>
+      )}
+      {adaptive && (
+        <section className="panel tutor-shortcut">
+          <div>
+            <b>Daily workout</b>
+            <p>
+              {completed
+                ? correctCount(completed) +
+                  "/" +
+                  completed.entries.length +
+                  " correct today."
+                : "Twelve mixed questions at Level " +
+                  level +
+                  ". Take as long as you need."}
+            </p>
+          </div>
+          <button
+            className="btn light"
+            onClick={() => (completed ? openResult(completed) : start())}
+          >
+            {completed ? "View results" : "Start workout"}{" "}
+            <ChevronRight size={16} />
+          </button>
+        </section>
+      )}
       <div className="section-heading">
         <h2>Practice modes</h2>
       </div>
